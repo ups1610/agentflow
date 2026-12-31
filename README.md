@@ -4,7 +4,7 @@
 
 AgentFlow is an evolving platform for designing, executing, and observing tool-using AI agent workflows. It aims to make agent behavior explicit: define steps, connect tools, manage execution state, and inspect what happened.
 
-> Status: first backend milestone. Workflow definition CRUD, step persistence, request validation, and API error handling are implemented.
+> Status: workflow CRUD, a connected workflow studio UI, and persisted execution lifecycle APIs are implemented. Step-by-step execution is the next milestone.
 
 ## Why AgentFlow?
 
@@ -15,6 +15,15 @@ Agent prototypes become difficult to reason about when prompts, tools, state, an
 - **Observable execution** — capture step status, inputs/outputs, errors, and timing.
 - **Reliable orchestration** — handle retries, timeouts, and execution state deliberately.
 - **Provider flexibility** — keep model-provider integration behind replaceable interfaces.
+
+## Current capabilities
+
+- Create, list, and delete workflow definitions from the React workflow studio.
+- Persist ordered workflow steps.
+- Trigger an execution and inspect its lifecycle record and history.
+- Use the local Spring Boot API from the Vite development server (CORS enabled for `http://localhost:5173`).
+
+The current execution endpoint records `PENDING` → `RUNNING` → `COMPLETED`; it does not yet invoke individual steps. Step executors and per-step results are planned next.
 
 ## Planned capabilities
 
@@ -112,6 +121,9 @@ cd frontend && npm run build
 | GET | `/api/v1/workflows/{workflowId}` | Retrieve a workflow and its steps |
 | PUT | `/api/v1/workflows/{workflowId}` | Replace workflow details and steps |
 | DELETE | `/api/v1/workflows/{workflowId}` | Delete a workflow |
+| POST | `/api/v1/workflows/{workflowId}/executions` | Create an execution lifecycle record |
+| GET | `/api/v1/executions/{executionId}` | Retrieve an execution record |
+| GET | `/api/v1/workflows/{workflowId}/executions` | List workflow execution records |
 
 Workflow requests validate required names, step names/types, field lengths, and non-negative step positions. Missing workflows return a structured 404 response.
 
@@ -131,8 +143,10 @@ Workflow requests validate required names, step names/types, field lengths, and 
 - [x] Add backend and frontend application skeletons.
 - [x] Define initial workflow and workflow-step domain models.
 - [x] Implement workflow CRUD APIs and local persistence.
-- [ ] Implement a basic workflow execution engine.
-- [ ] Add a minimal workflow editor and run-inspection UI.
+- [x] Add a workflow studio UI connected to workflow and execution APIs.
+- [x] Persist workflow execution lifecycle records.
+- [ ] Implement sequential step execution with executor strategies and step-level results.
+- [ ] Add workflow step editing and richer run inspection.
 - [ ] Add PostgreSQL configuration, integration tests, and local Docker setup.
 
 ## Contributing
