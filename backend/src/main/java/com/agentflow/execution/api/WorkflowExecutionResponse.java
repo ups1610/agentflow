@@ -2,6 +2,7 @@ package com.agentflow.execution.api;
 
 import com.agentflow.execution.domain.ExecutionStatus;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public record WorkflowExecutionResponse(
@@ -11,6 +12,7 @@ public record WorkflowExecutionResponse(
         Instant createdAt,
         Instant startedAt,
         Instant completedAt,
-        String errorMessage
+        String errorMessage,
+        List<StepExecutionResponse> steps
 ) {
 }
