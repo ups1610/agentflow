@@ -43,7 +43,7 @@ class WorkflowExecutionServiceTest {
         when(stepExecutionRepository.findByExecutionIdOrderByPositionAsc(
                 org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
 
-        var response = executionService.execute(workflowId);
+        TransactionSynchronizationManager.initSynchronization();\n        var response = executionService.execute(workflowId);\n        TransactionSynchronizationManager.clearSynchronization();
 
         assertThat(response.workflowId()).isEqualTo(workflowId);
         assertThat(response.status()).isEqualTo(ExecutionStatus.PENDING);
