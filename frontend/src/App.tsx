@@ -65,8 +65,10 @@ function App() {
   const [executions, setExecutions] = useState<Execution[]>([]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [stepName, setStepName] = useState("First step");
-  const [stepType, setStepType] = useState("MOCK");
+  const [draftSteps, setDraftSteps] = useState<Step[]>([
+    { name: "Receive request", type: "MOCK", description: "Start the workflow", position: 0, configurationJson: "{}" },
+  ]);
+  const [editing, setEditing] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -100,6 +102,9 @@ function App() {
   useEffect(() => {
     if (selectedId) void loadExecutions(selectedId);
     else setExecutions([]);
+    const current = workflows.find((workflow) => workflow.id === selectedId);
+    setDraftSteps(current ? [...current.steps].sort((a, b) => a.position - b.position).map((step, index) => ({ ...step, position: index })) : []);
+    setEditing(false);
   }, [selectedId, loadExecutions]);
 
   async function createWorkflow(event: FormEvent<HTMLFormElement>) {
@@ -112,17 +117,67 @@ function App() {
         body: JSON.stringify({
           name,
           description,
-          steps: [{ name: stepName, type: stepType, description: "", position: 0, configurationJson: "{}" }],
+          steps: draftSteps.map((step, position) => ({ ...step, position })),
         }),
       });
       setWorkflows((current) => [created, ...current]);
       setSelectedId(created.id);
       setName("");
       setDescription("");
+      setDraftSteps([{ name: "Receive request", type: "MOCK", description: "Start the workflow", position: 0, configurationJson: "{}" }]);
       setShowCreate(false);
       setNotice("Workflow created successfully.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create workflow");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function updateDraftStep(index: number, patch: Partial<Step>) {
+    setDraftSteps((current) => current.map((step, stepIndex) => stepIndex === index ? { ...step, ...patch } : step));
+  }
+
+  function addDraftStep() {
+    setDraftSteps((current) => [...current, {
+      name: `Step ${current.length + 1}`, type: "MOCK", description: "", position: current.length, configurationJson: "{}",
+    }]);
+  }
+
+  function removeDraftStep(index: number) {
+    setDraftSteps((current) => current.filter((_, stepIndex) => stepIndex !== index)
+      .map((step, position) => ({ ...step, position })));
+  }
+
+  function moveDraftStep(index: number, direction: -1 | 1) {
+    setDraftSteps((current) => {
+      const target = index + direction;
+      if (target < 0 || target >= current.length) return current;
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next.map((step, position) => ({ ...step, position }));
+    });
+  }
+
+  async function saveWorkflowSteps() {
+    if (!selected) return;
+    setSaving(true);
+    setError("");
+    try {
+      const updated = await api<Workflow>(`/workflows/${selected.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: selected.name,
+          description: selected.description ?? "",
+          steps: draftSteps.map((step, position) => ({ ...step, position })),
+        }),
+      });
+      setWorkflows((current) => current.map((item) => item.id === updated.id ? updated : item));
+      setDraftSteps(updated.steps);
+      setEditing(false);
+      setNotice("Workflow definition saved.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save workflow");
     } finally {
       setSaving(false);
     }
@@ -219,8 +274,9 @@ function App() {
         <form onSubmit={createWorkflow} className="create-form">
           <label>Workflow name<input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Customer support triage" maxLength={120} required /></label>
           <label>Description<textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What should this workflow accomplish?" rows={2} /></label>
-          <div className="form-grid"><label>First step<input value={stepName} onChange={(event) => setStepName(event.target.value)} required /></label><label>Step type<select value={stepType} onChange={(event) => setStepType(event.target.value)}><option value="MOCK">Mock executor</option><option value="LLM">LLM (not implemented)</option><option value="TOOL">Tool (not implemented)</option></select></label></div>
-          <div className="form-actions"><span className="muted">You can add and configure more steps in a later increment.</span><button className="button button-primary" disabled={saving}>{saving ? "Creating…" : "Create workflow"}</button></div>
+          <div className="builder-heading"><div><h3>Build your steps</h3><p className="muted">Add, configure, and order the steps in this workflow.</p></div><button type="button" className="button button-quiet" onClick={addDraftStep}>＋ Add step</button></div>
+          <div className="builder-list">{draftSteps.map((step, index) => <div className="builder-step" key={index}><div className="builder-step-top"><span className="step-index">{String(index + 1).padStart(2, "0")}</span><strong>Step configuration</strong><div className="builder-controls"><button type="button" className="icon-button" onClick={() => moveDraftStep(index, -1)} disabled={index === 0} aria-label="Move step up">↑</button><button type="button" className="icon-button" onClick={() => moveDraftStep(index, 1)} disabled={index === draftSteps.length - 1} aria-label="Move step down">↓</button><button type="button" className="icon-button remove-step" onClick={() => removeDraftStep(index)} aria-label="Remove step">×</button></div></div><div className="form-grid"><label>Step name<input value={step.name} onChange={(event) => updateDraftStep(index, { name: event.target.value })} required maxLength={80} /></label><label>Executor type<select value={step.type} onChange={(event) => updateDraftStep(index, { type: event.target.value })}><option value="MOCK">Mock executor</option><option value="LLM">LLM (planned)</option><option value="TOOL">Tool (planned)</option></select></label></div><label>Description<input value={step.description ?? ""} onChange={(event) => updateDraftStep(index, { description: event.target.value })} placeholder="What does this step do?" maxLength={1000} /></label><label>Configuration JSON<textarea value={step.configurationJson ?? "{}"} onChange={(event) => updateDraftStep(index, { configurationJson: event.target.value })} rows={2} spellCheck={false} /></label></div>)}</div>
+          <div className="form-actions"><span className="muted">{draftSteps.length} configured {draftSteps.length === 1 ? "step" : "steps"}</span><button className="button button-primary" disabled={saving || !draftSteps.length}>{saving ? "Creating…" : "Create workflow"}</button></div>
         </form>
       </section>}
 
@@ -239,8 +295,12 @@ function App() {
             <section className="panel detail-panel">
               <div className="detail-top"><div><p className="eyebrow">WORKFLOW DEFINITION</p><h2>{selected.name}</h2><p className="description">{selected.description || "No description provided."}</p></div><span className="status-pill">{selected.status}</span></div>
               <div className="detail-meta"><span><b>{selected.steps.length}</b> steps</span><span>Updated {new Date(selected.updatedAt).toLocaleString()}</span></div>
-              <div className="steps-heading"><h3>Workflow steps</h3><span className="muted">Execution order</span></div>
-              {selected.steps.length ? <div className="steps-list">{[...selected.steps].sort((a, b) => a.position - b.position).map((step, index) => <div className="step-row" key={step.id ?? step.position}><span className="step-index">{String(index + 1).padStart(2, "0")}</span><span className="step-content"><strong>{step.name}</strong><small>{step.description || "No step description"}</small></span><span className="type-tag">{step.type}</span></div>)}</div> : <p className="empty-inline">This workflow has no steps.</p>}
+              <div className="steps-heading"><div><h3>Workflow builder</h3><span className="muted">Arrange the execution sequence</span></div><button className="button button-quiet" onClick={() => setEditing((value) => !value)}>{editing ? "Cancel editing" : "Edit steps"}</button></div>
+              <div className="visual-builder">
+                {draftSteps.length ? draftSteps.map((step, index) => <div className="visual-step-wrap" key={step.id ?? index}><article className="visual-step-card"><span className="visual-step-number">{String(index + 1).padStart(2, "0")}</span><div className="visual-step-main">{editing ? <><input aria-label={`Step ${index + 1} name`} value={step.name} onChange={(event) => updateDraftStep(index, { name: event.target.value })} /><select aria-label={`Step ${index + 1} type`} value={step.type} onChange={(event) => updateDraftStep(index, { type: event.target.value })}><option value="MOCK">MOCK executor</option><option value="LLM">LLM (planned)</option><option value="TOOL">TOOL (planned)</option></select><input aria-label={`Step ${index + 1} description`} value={step.description ?? ""} onChange={(event) => updateDraftStep(index, { description: event.target.value })} placeholder="Step description" /><textarea aria-label={`Step ${index + 1} configuration`} rows={2} value={step.configurationJson ?? "{}"} onChange={(event) => updateDraftStep(index, { configurationJson: event.target.value })} spellCheck={false} /></> : <><strong>{step.name}</strong><small>{step.description || "No description"}</small><span className="type-tag">{step.type}</span></>}</div>{editing && <div className="visual-step-actions"><button className="icon-button" onClick={() => moveDraftStep(index, -1)} disabled={index === 0} aria-label="Move step up">↑</button><button className="icon-button" onClick={() => moveDraftStep(index, 1)} disabled={index === draftSteps.length - 1} aria-label="Move step down">↓</button><button className="icon-button remove-step" onClick={() => removeDraftStep(index)} aria-label="Remove step">×</button></div>}</article>{index < draftSteps.length - 1 && <div className="step-connector"><span>↓</span></div>}</div>) : <p className="empty-inline">Add a step to begin building this workflow.</p>}
+                {editing && <button className="add-step-button" onClick={addDraftStep}>＋ Add another step</button>}
+              </div>
+              {editing && <div className="builder-save-row"><span className="muted">Changes are saved to the workflow definition.</span><button className="button button-primary" onClick={() => void saveWorkflowSteps()} disabled={saving || draftSteps.length === 0}>{saving ? "Saving…" : "Save workflow"}</button></div>}
               <div className="detail-actions"><button className="button button-primary" onClick={() => void runWorkflow()} disabled={running || selected.steps.length === 0}>{running ? "Starting…" : "▶ Run workflow"}</button><button className="button button-quiet danger" onClick={() => void deleteWorkflow()}>Delete</button></div>
               <p className="execution-note">Steps execute sequentially through registered executor strategies. Each result is persisted for inspection.</p>
             </section>
