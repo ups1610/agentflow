@@ -32,8 +32,6 @@ class WorkflowExecutionServiceTest {
     @BeforeEach
     void setUp() {
         executionService = new WorkflowExecutionService(workflowRepository, executionRepository);
-        when(executionRepository.save(any(WorkflowExecution.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
@@ -41,6 +39,8 @@ class WorkflowExecutionServiceTest {
         UUID workflowId = UUID.randomUUID();
         when(workflowRepository.findById(workflowId))
                 .thenReturn(Optional.of(new Workflow("Demo workflow", "Test workflow")));
+        when(executionRepository.save(any(WorkflowExecution.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
         var response = executionService.execute(workflowId);
 
