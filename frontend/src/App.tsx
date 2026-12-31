@@ -22,6 +22,18 @@ type Workflow = {
   steps: Step[];
 };
 
+type StepRun = {
+  id: number;
+  stepName: string;
+  stepType: string;
+  position: number;
+  status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED";
+  output?: string;
+  errorMessage?: string;
+  startedAt?: string;
+  completedAt?: string;
+};
+
 type Execution = {
   id: string;
   workflowId: string;
@@ -30,6 +42,7 @@ type Execution = {
   startedAt?: string;
   completedAt?: string;
   errorMessage?: string;
+  steps: StepRun[];
 };
 
 async function api<T>(path: string, options?: RequestInit): Promise<T> {
@@ -46,6 +59,7 @@ async function api<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 function App() {
+  const [view, setView] = useState<"landing" | "studio">("landing");
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [executions, setExecutions] = useState<Execution[]>([]);
@@ -143,11 +157,53 @@ function App() {
     }
   }
 
+  if (view === "landing") {
+    return (
+      <main className="landing-shell">
+        <nav className="landing-nav">
+          <a className="brand" href="#home"><span className="brand-mark">A</span><span>AgentFlow</span></a>
+          <div className="landing-nav-links"><a href="#platform">Platform</a><a href="#how-it-works">How it works</a><a href="https://github.com/ups1610/agentflow" target="_blank" rel="noreferrer">GitHub ↗</a><button className="button button-primary" onClick={() => setView("studio")}>Open studio <span>↗</span></button></div>
+        </nav>
+        <section className="landing-hero" id="home">
+          <div className="hero-copy">
+            <div className="hero-kicker"><span className="hero-kicker-dot" /> THE OPEN WORKFLOW LAYER FOR AI AGENTS</div>
+            <h1>Give your AI agents<br /><em>a sense of direction.</em></h1>
+            <p className="landing-intro">Design, orchestrate, and observe tool-using AI workflows. Turn disconnected agent steps into reliable, inspectable systems.</p>
+            <div className="landing-actions"><button className="button button-primary button-large" onClick={() => setView("studio")}>Explore the studio <span>↗</span></button><a className="secondary-link" href="https://github.com/ups1610/agentflow" target="_blank" rel="noreferrer">Explore the codebase <span>↗</span></a></div>
+            <div className="hero-proof"><span><i /> Java + Spring Boot</span><span><i /> React + TypeScript</span><span><i /> Observable execution</span></div>
+          </div>
+          <div className="hero-visual" aria-label="Illustration of an AI workflow">
+            <div className="visual-orbit orbit-one" /><div className="visual-orbit orbit-two" />
+            <div className="visual-label label-top">WORKFLOW / 001 <span>● LIVE MAP</span></div>
+            <div className="visual-node node-trigger"><span className="node-icon">↳</span><div><b>Incoming request</b><small>Trigger · event</small></div><span className="node-check">✓</span></div>
+            <div className="visual-connector connector-one"><i /></div>
+            <div className="visual-node node-agent"><span className="node-icon">✳</span><div><b>Reasoning agent</b><small>Agent · decision</small></div><span className="node-check">✓</span></div>
+            <div className="visual-connector connector-two"><i /></div>
+            <div className="visual-node node-tool"><span className="node-icon">⌘</span><div><b>Execute a tool</b><small>Tool · action</small></div><span className="node-check">✓</span></div>
+            <div className="visual-status"><span className="status-pulse" /> Execution trace <b>All systems ready</b></div>
+            <div className="visual-corner corner-a">AF / 01</div><div className="visual-corner corner-b">CONTROL THE FLOW</div>
+          </div>
+        </section>
+        <section className="landing-strip"><span>BUILT FOR THE FULL AGENT LIFECYCLE</span><b>DEFINE</b><i>→</i><b>ORCHESTRATE</b><i>→</i><b>EXECUTE</b><i>→</i><b>OBSERVE</b></section>
+        <section className="landing-features" id="platform">
+          <div className="section-intro"><p className="eyebrow">WHY AGENTFLOW</p><h2>From agent experiments<br />to engineered workflows.</h2><p>Make every step explicit. Keep execution predictable. Understand what happened when a run finishes.</p></div>
+          <div className="feature-grid">
+            <article className="feature-card"><span className="feature-icon">⌘</span><small>01 / DESIGN</small><h3>Workflows with structure</h3><p>Define reusable workflows and ordered steps instead of hiding control flow inside prompts.</p></article>
+            <article className="feature-card"><span className="feature-icon">↗</span><small>02 / EXECUTION</small><h3>Predictable orchestration</h3><p>Run steps through replaceable executor strategies with explicit success and failure states.</p></article>
+            <article className="feature-card"><span className="feature-icon">◷</span><small>03 / OBSERVABILITY</small><h3>See what really happened</h3><p>Inspect execution history, step outcomes, outputs, and errors in one place.</p></article>
+          </div>
+        </section>
+        <section className="landing-cta" id="how-it-works"><div><p className="eyebrow">READY TO BUILD?</p><h2>Your next agent workflow<br />starts with a clear flow.</h2></div><button className="button button-primary button-large" onClick={() => setView("studio")}>Launch workflow studio ↗</button></section>
+        <footer className="landing-footer"><span className="brand"><span className="brand-mark">A</span> AgentFlow</span><span>Open foundations for reliable AI orchestration.</span><a href="https://github.com/ups1610/agentflow" target="_blank" rel="noreferrer">View on GitHub ↗</a></footer>
+      </main>
+    );
+  }
+
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/"><span className="brand-mark">A</span><span>AgentFlow</span></a>
-        <div className="topbar-right"><span className="api-indicator"><i /> API workspace</span><a className="repo-link" href="https://github.com/ups1610/agentflow" target="_blank" rel="noreferrer">Repository ↗</a></div>
+        <a className="brand" href="#home" onClick={(event) => { event.preventDefault(); setView("landing"); }}><span className="brand-mark">A</span><span>AgentFlow</span></a>
+        <div className="topbar-right"><span className="api-indicator"><i /> API workspace</span><button className="repo-link nav-text-button" onClick={() => setView("landing")}>Home</button><a className="repo-link" href="https://github.com/ups1610/agentflow" target="_blank" rel="noreferrer">Repository ↗</a></div>
       </header>
 
       <section className="workspace-heading">
@@ -186,12 +242,12 @@ function App() {
               <div className="steps-heading"><h3>Workflow steps</h3><span className="muted">Execution order</span></div>
               {selected.steps.length ? <div className="steps-list">{[...selected.steps].sort((a, b) => a.position - b.position).map((step, index) => <div className="step-row" key={step.id ?? step.position}><span className="step-index">{String(index + 1).padStart(2, "0")}</span><span className="step-content"><strong>{step.name}</strong><small>{step.description || "No step description"}</small></span><span className="type-tag">{step.type}</span></div>)}</div> : <p className="empty-inline">This workflow has no steps.</p>}
               <div className="detail-actions"><button className="button button-primary" onClick={() => void runWorkflow()} disabled={running || selected.steps.length === 0}>{running ? "Starting…" : "▶ Run workflow"}</button><button className="button button-quiet danger" onClick={() => void deleteWorkflow()}>Delete</button></div>
-              <p className="execution-note">Current execution endpoint validates and records the run lifecycle. Step-by-step execution is the next backend increment.</p>
+              <p className="execution-note">Steps execute sequentially through registered executor strategies. Each result is persisted for inspection.</p>
             </section>
 
             <section className="panel history-panel">
               <div className="panel-heading"><div><p className="eyebrow">OBSERVABILITY</p><h2>Execution history</h2></div><button className="icon-button" onClick={() => void loadExecutions(selected.id)} title="Refresh history">↻</button></div>
-              {executions.length === 0 ? <p className="empty-state">No executions yet. Run this workflow to create the first record.</p> : <div className="execution-list">{executions.map((execution) => <article className="execution-row" key={execution.id}><span className={`execution-dot ${execution.status.toLowerCase()}`} /><div className="execution-copy"><strong>{execution.status}</strong><small>{new Date(execution.createdAt).toLocaleString()}</small><small className="execution-id">{execution.id}</small></div><span className={`execution-status ${execution.status.toLowerCase()}`}>{execution.status}</span></article>)}</div>}
+              {executions.length === 0 ? <p className="empty-state">No executions yet. Run this workflow to create the first record.</p> : <div className="execution-list">{executions.map((execution) => <article className="execution-card" key={execution.id}><div className="execution-row"><span className={`execution-dot ${execution.status.toLowerCase()}`} /><div className="execution-copy"><strong>{execution.status}</strong><small>{new Date(execution.createdAt).toLocaleString()}</small><small className="execution-id">{execution.id}</small></div><span className={`execution-status ${execution.status.toLowerCase()}`}>{execution.status}</span></div>{execution.errorMessage && <p className="run-error">{execution.errorMessage}</p>}{execution.steps?.length > 0 && <div className="run-steps">{execution.steps.map((step) => <div className="run-step" key={step.id}><span className={`execution-dot ${step.status.toLowerCase()}`} /><div><b>{step.stepName}</b><small>{step.stepType} · {step.status}</small>{step.output && <code>{step.output}</code>}{step.errorMessage && <small className="run-error">{step.errorMessage}</small>}</div></div>)}</div>}</article>)}</div>}
             </section>
           </> : <section className="panel welcome-panel"><span className="empty-icon">◈</span><h2>Select a workflow</h2><p>Choose a workflow from your library or create a new one to inspect its steps and execution history.</p><button className="button button-primary" onClick={() => setShowCreate(true)}>＋ Create workflow</button></section>}
         </section>
