@@ -1,0 +1,10 @@
+package com.agentflow.execution.infrastructure;
+
+import com.agentflow.execution.domain.StepExecution;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface StepExecutionRepository extends JpaRepository<StepExecution, Long> {
+    List<StepExecution> findByExecutionIdOrderByPositionAsc(UUID executionId);
+}
