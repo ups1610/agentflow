@@ -1,6 +1,7 @@
 package com.agentflow.shared.api;
 
 import com.agentflow.workflow.application.WorkflowNotFoundException;
+import com.agentflow.execution.application.ExecutionNotFoundException;
 import java.time.Instant;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,14 @@ public class ApiExceptionHandler {
     ProblemDetail handleNotFound(WorkflowNotFoundException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
         problem.setTitle("Workflow not found");
+        problem.setProperty("timestamp", Instant.now());
+        return problem;
+    }
+
+    @ExceptionHandler(ExecutionNotFoundException.class)
+    ProblemDetail handleExecutionNotFound(ExecutionNotFoundException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+        problem.setTitle("Execution not found");
         problem.setProperty("timestamp", Instant.now());
         return problem;
     }
