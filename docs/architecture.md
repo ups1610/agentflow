@@ -185,3 +185,37 @@ Only introduce a message broker, distributed workers, or additional services whe
 - Which model provider and first tool adapter to implement.
 
 These decisions should be made alongside the first vertical slice and its tests.
+
+
+## 11. Implemented workflow-definition API
+
+The first backend vertical slice now includes a persisted workflow-definition model and REST endpoints.
+
+### Domain model
+
+- `Workflow` owns its identity, name, description, draft status, timestamps, and ordered steps.
+- `WorkflowStep` stores its name, type, description, position, and optional configuration JSON.
+- A workflow owns its steps with cascade persistence and orphan removal.
+
+### API contract
+
+| Method | Endpoint | Result |
+|---|---|---|
+| POST | `/api/v1/workflows` | Creates a workflow and returns 201 with its resource URL |
+| GET | `/api/v1/workflows` | Lists workflows, newest update first |
+| GET | `/api/v1/workflows/{workflowId}` | Returns a workflow with ordered steps |
+| PUT | `/api/v1/workflows/{workflowId}` | Replaces workflow details and its step list |
+| DELETE | `/api/v1/workflows/{workflowId}` | Deletes a workflow and its steps |
+
+Request validation is applied at the API boundary. Missing workflow IDs return a structured 404 Problem Detail response; invalid request fields return 400 with field-level errors.
+
+### Persistence decision
+
+The current local development configuration uses an H2 file database so the API can be started without installing PostgreSQL. The persistence layer uses Spring Data JPA; PostgreSQL can be introduced as the deployment database in a later milestone. The H2 console is enabled for local development only and must be disabled in a production profile.
+
+### Current limitations
+
+- Workflow steps are stored in a linear position order; dependency edges and DAG validation are not implemented yet.
+- Step configuration is stored as a bounded JSON string; schema validation will be introduced with typed step definitions.
+- Workflow execution and model/tool invocation are not implemented yet.
+- The API currently has no authentication or multi-user ownership model.
