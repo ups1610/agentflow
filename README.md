@@ -4,7 +4,7 @@
 
 AgentFlow is an evolving platform for designing, executing, and observing tool-using AI agent workflows. It aims to make agent behavior explicit: define steps, connect tools, manage execution state, and inspect what happened.
 
-> Status: workflow CRUD, a connected workflow studio UI, and persisted execution lifecycle APIs are implemented. Step-by-step execution is the next milestone.
+> Status: workflow CRUD, a connected workflow studio UI, and persisted execution lifecycle APIs are implemented. Sequential step execution with persisted per-step results is now implemented using the initial MOCK executor.
 
 ## Why AgentFlow?
 
