@@ -45,7 +45,7 @@ class WorkflowControllerTest {
                       "name": "Load tickets",
                       "type": "tool",
                       "position": 0,
-                      "configurationJson": "{\"source\":\"tickets\"}"
+                      "configurationJson": "{\\"source\\":\\"tickets\\"}"
                     }
                   ]
                 }
@@ -69,9 +69,16 @@ class WorkflowControllerTest {
 
     @Test
     void rejectsBlankWorkflowName() throws Exception {
+        String invalidRequest = """
+                {
+                  "name": "  ",
+                  "steps": []
+                }
+                """;
+
         mockMvc.perform(post("/api/v1/workflows")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"  ",\"steps\":[]}"))
+                        .content(invalidRequest))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Request validation failed"));
     }
@@ -89,7 +96,13 @@ class WorkflowControllerTest {
 
         mockMvc.perform(put("/api/v1/workflows/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Updated workflow\",\"description\":\"Updated\",\"steps\":[]}"))
+                        .content("""
+                                {
+                                  "name": "Updated workflow",
+                                  "description": "Updated",
+                                  "steps": []
+                                }
+                                """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Updated workflow"));
 
