@@ -37,10 +37,6 @@ class WorkflowExecutionServiceTest {
     void setUp() {
         executionService = new WorkflowExecutionService(
                 workflowRepository, executionRepository, stepExecutionRepository, List.of(mockExecutor));
-        when(executionRepository.save(any(WorkflowExecution.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-        when(stepExecutionRepository.save(any(StepExecution.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
@@ -50,6 +46,10 @@ class WorkflowExecutionServiceTest {
         workflow.addStep(new WorkflowStep("Second", "MOCK", "Second step", 1, "{}"));
         workflow.addStep(new WorkflowStep("First", "MOCK", "First step", 0, "{}"));
         when(workflowRepository.findById(workflowId)).thenReturn(Optional.of(workflow));
+        when(executionRepository.save(any(WorkflowExecution.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(stepExecutionRepository.save(any(StepExecution.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
         when(mockExecutor.supports("MOCK")).thenReturn(true);
         when(mockExecutor.execute(any(WorkflowStep.class))).thenAnswer(invocation ->
                 "Executed " + ((WorkflowStep) invocation.getArgument(0)).getName());
@@ -72,6 +72,10 @@ class WorkflowExecutionServiceTest {
         Workflow workflow = new Workflow("Unsupported workflow", "Unsupported step type");
         workflow.addStep(new WorkflowStep("Call model", "LLM", "Not wired yet", 0, "{}"));
         when(workflowRepository.findById(workflowId)).thenReturn(Optional.of(workflow));
+        when(executionRepository.save(any(WorkflowExecution.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(stepExecutionRepository.save(any(StepExecution.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
         when(mockExecutor.supports("LLM")).thenReturn(false);
         when(stepExecutionRepository.findByExecutionIdOrderByPositionAsc(any()))
                 .thenAnswer(invocation -> List.of());
