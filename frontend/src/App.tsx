@@ -107,6 +107,13 @@ function App() {
     setEditing(false);
   }, [selectedId, loadExecutions]);
 
+  useEffect(() => {
+    const hasActiveRun = executions.some((execution) => execution.status === "PENDING" || execution.status === "RUNNING");
+    if (!selectedId || !hasActiveRun) return;
+    const timer = window.setInterval(() => { void loadExecutions(selectedId); }, 1000);
+    return () => window.clearInterval(timer);
+  }, [executions, selectedId, loadExecutions]);
+
   async function createWorkflow(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -191,7 +198,7 @@ function App() {
     try {
       const execution = await api<Execution>(`/workflows/${selected.id}/executions`, { method: "POST" });
       setExecutions((current) => [execution, ...current]);
-      setNotice("Execution request completed. Open its record below for details.");
+      setNotice("Workflow queued. Live execution status will refresh automatically.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not execute workflow");
     } finally {
