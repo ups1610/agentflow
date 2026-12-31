@@ -4,7 +4,7 @@
 
 AgentFlow is an evolving platform for designing, executing, and observing tool-using AI agent workflows. It aims to make agent behavior explicit: define steps, connect tools, manage execution state, and inspect what happened.
 
-> Status: foundation scaffold. The first backend and frontend application skeletons are in place; workflow features are being built incrementally.
+> Status: first backend milestone. Workflow definition CRUD, step persistence, request validation, and API error handling are implemented.
 
 ## Why AgentFlow?
 
@@ -33,7 +33,8 @@ The first milestone will focus on a small, working vertical slice rather than a 
 | Backend | Java 21, Spring Boot |
 | Frontend | React 19, TypeScript, Vite |
 | API | REST |
-| Persistence | PostgreSQL (planned) |
+| Local persistence | H2 file database (development) |
+| Production persistence | PostgreSQL (planned) |
 | Testing | JUnit 5; frontend test tooling to follow |
 | Local development | Maven and npm |
 
@@ -78,7 +79,7 @@ cd backend
 mvn spring-boot:run
 ```
 
-The Spring Boot application starts on http://localhost:8080. Check its health at http://localhost:8080/actuator/health.
+The Spring Boot application starts on http://localhost:8080. Check its health at http://localhost:8080/actuator/health. Workflow definitions are stored in a local H2 file database; the H2 console is available at http://localhost:8080/h2-console during development.
 
 ### Run the frontend
 
@@ -102,6 +103,18 @@ cd backend && mvn test
 cd frontend && npm run build
 ```
 
+## Workflow API
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/v1/workflows` | Create a workflow with ordered steps |
+| GET | `/api/v1/workflows` | List workflows |
+| GET | `/api/v1/workflows/{workflowId}` | Retrieve a workflow and its steps |
+| PUT | `/api/v1/workflows/{workflowId}` | Replace workflow details and steps |
+| DELETE | `/api/v1/workflows/{workflowId}` | Delete a workflow |
+
+Workflow requests validate required names, step names/types, field lengths, and non-negative step positions. Missing workflows return a structured 404 response.
+
 ## Engineering principles
 
 - Keep domain logic independent from framework and provider details.
@@ -116,11 +129,11 @@ cd frontend && npm run build
 - [x] Create repository and initial project direction.
 - [x] Document the initial architecture.
 - [x] Add backend and frontend application skeletons.
-- [ ] Define workflow and execution domain models.
-- [ ] Implement workflow CRUD APIs.
+- [x] Define initial workflow and workflow-step domain models.
+- [x] Implement workflow CRUD APIs and local persistence.
 - [ ] Implement a basic workflow execution engine.
 - [ ] Add a minimal workflow editor and run-inspection UI.
-- [ ] Add persistence, integration tests, and local Docker setup.
+- [ ] Add PostgreSQL configuration, integration tests, and local Docker setup.
 
 ## Contributing
 
