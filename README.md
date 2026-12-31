@@ -4,7 +4,7 @@
 
 AgentFlow is an evolving platform for designing, executing, and observing tool-using AI agent workflows. It aims to make agent behavior explicit: define steps, connect tools, manage execution state, and inspect what happened.
 
-> Status: early-stage foundation. This repository documents the proposed architecture and MVP direction; implementation will be added incrementally.
+> Status: foundation scaffold. The first backend and frontend application skeletons are in place; workflow features are being built incrementally.
 
 ## Why AgentFlow?
 
@@ -26,17 +26,16 @@ Agent prototypes become difficult to reason about when prompts, tools, state, an
 
 The first milestone will focus on a small, working vertical slice rather than a large feature set.
 
-## Proposed technology
+## Technology
 
 | Area | Technology |
 |---|---|
 | Backend | Java 21, Spring Boot |
-| Frontend | React, TypeScript, Vite |
-| API | REST, with OpenAPI documentation |
-| Persistence | PostgreSQL |
-| Cache / short-lived state | Redis (when required) |
-| Testing | JUnit 5, Mockito, Vitest, React Testing Library |
-| Local development | Docker Compose |
+| Frontend | React 19, TypeScript, Vite |
+| API | REST |
+| Persistence | PostgreSQL (planned) |
+| Testing | JUnit 5; frontend test tooling to follow |
+| Local development | Maven and npm |
 
 ## High-level architecture
 
@@ -54,8 +53,8 @@ See [Architecture](docs/architecture.md) for component responsibilities, the ini
 
 ```text
 agentflow/
-├── backend/                 # Spring Boot application (planned)
-├── frontend/                # React + TypeScript application (planned)
+├── backend/                 # Spring Boot API
+├── frontend/                # React + TypeScript application
 ├── docs/
 │   └── architecture.md      # Architecture and design decisions
 ├── .editorconfig
@@ -65,16 +64,43 @@ agentflow/
 
 ## Getting started
 
-The project scaffold is being built in milestones. Until the backend and frontend applications are added, there are no application commands to run.
+### Prerequisites
 
-Planned local workflow:
+- Java 21
+- Maven 3.9+ (or use a Maven wrapper when added)
+- Node.js 20.19+ or 22.12+
+- npm
 
-1. Install Java 21, Node.js LTS, and Docker.
-2. Start supporting services with Docker Compose.
-3. Run the Spring Boot backend.
-4. Run the Vite frontend.
+### Run the backend
 
-Exact commands will be added with the first executable application scaffold.
+```bash
+cd backend
+mvn spring-boot:run
+```
+
+The Spring Boot application starts on http://localhost:8080. Check its health at http://localhost:8080/actuator/health.
+
+### Run the frontend
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open the Vite URL printed in the terminal (normally http://localhost:5173).
+
+### Build checks
+
+```bash
+# Backend tests
+cd backend && mvn test
+
+# Frontend type-check and production build
+cd frontend && npm run build
+```
 
 ## Engineering principles
 
@@ -89,7 +115,7 @@ Exact commands will be added with the first executable application scaffold.
 
 - [x] Create repository and initial project direction.
 - [x] Document the initial architecture.
-- [ ] Add backend and frontend application skeletons.
+- [x] Add backend and frontend application skeletons.
 - [ ] Define workflow and execution domain models.
 - [ ] Implement workflow CRUD APIs.
 - [ ] Implement a basic workflow execution engine.
