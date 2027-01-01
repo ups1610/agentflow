@@ -75,7 +75,7 @@ public class WorkflowExecutionWorker {
                                 step.getDescription(), step.getPosition(), step.getConfigurationJson())).toList();
             });
             for (StepDefinition definition : steps) {
-                if (isCancelled(executionId)) return;
+                if (isCancelled(executionId)) { activeTasks.remove(executionId); return; }
                 if (Instant.now().isAfter(deadline)) { failExecution(executionId, "Workflow timeout exceeded."); return; }
                 boolean succeeded = false;
                 for (int attempt = 1; attempt <= maxAttempts && !succeeded; attempt++) {
@@ -93,6 +93,7 @@ public class WorkflowExecutionWorker {
                                 .findFirst().orElseThrow(() -> new IllegalArgumentException(
                                         "No executor registered for step type: " + definition.type()));
                         FutureTask<String> task = new FutureTask<>(() -> executor.execute(snapshot));
+                        activeTasks.put(executionId, task);
                         stepExecutor.execute(task);
                         String output = task.get(Math.min(stepTimeoutSeconds,
                                 Math.max(1, Duration.between(Instant.now(), deadline).toSeconds())), TimeUnit.SECONDS);
@@ -102,12 +103,15 @@ public class WorkflowExecutionWorker {
                         });
                         succeeded = true;
                     } catch (TimeoutException timeout) {
+                        FutureTask<String> active = activeTasks.get(executionId);
+                        if (active != null) active.cancel(true);
                         failAttempt(step.getId(), "Step timed out after " + stepTimeoutSeconds + " seconds.");
                     } catch (Exception exception) {
                         Throwable cause = exception.getCause() == null ? exception : exception.getCause();
                         String message = cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
                         failAttempt(step.getId(), message);
                         if (!(cause instanceof RetryableStepException)) {
+                            activeTasks.remove(executionId);
                             failExecution(executionId, "Step '" + definition.name() + "' failed: " + message); return;
                         }
                     }
