@@ -111,23 +111,20 @@ public class WorkflowExecutionWorker {
                         long remainingSeconds = Math.max(1, java.time.Duration.between(Instant.now(), deadline).toSeconds());
                         StepOutcome outcome = task.get(Math.min(stepTimeoutSeconds * maxAttempts + maxBackoffMillis * maxAttempts / 1000 + 1, remainingSeconds), TimeUnit.SECONDS);
                         if (!outcome.succeeded()) {
-                            failure = "Step '" + definition.name() + "' failed: " + outcome.message();
-                            break;
+                            if (failure == null) failure = "Step '" + definition.name() + "' failed: " + outcome.message();
+                        } else {
+                            succeeded.add(definition.position());
+                            remaining.remove(definition.position());
                         }
-                        succeeded.add(definition.position());
-                        remaining.remove(definition.position());
                     } catch (CancellationException cancelled) {
                         if (isCancelled(executionId)) return;
-                        failure = "Step '" + definition.name() + "' was cancelled unexpectedly.";
-                        break;
+                        if (failure == null) failure = "Step '" + definition.name() + "' was cancelled unexpectedly.";
                     } catch (TimeoutException timeout) {
                         task.cancel(true);
-                        failure = "Step '" + definition.name() + "' exceeded its execution deadline.";
-                        break;
+                        if (failure == null) failure = "Step '" + definition.name() + "' exceeded its execution deadline.";
                     } catch (ExecutionException exception) {
                         Throwable cause = exception.getCause() == null ? exception : exception.getCause();
-                        failure = "Step '" + definition.name() + "' failed: " + cause.getMessage();
-                        break;
+                        if (failure == null) failure = "Step '" + definition.name() + "' failed: " + cause.getMessage();
                     } finally {
                         tasks.remove(task);
                     }
