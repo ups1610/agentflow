@@ -2,6 +2,7 @@ package com.agentflow.shared.api;
 
 import com.agentflow.workflow.application.WorkflowNotFoundException;
 import com.agentflow.execution.application.ExecutionNotFoundException;
+import com.agentflow.execution.application.IdempotencyKeyConflictException;
 import java.time.Instant;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -25,6 +26,14 @@ public class ApiExceptionHandler {
     ProblemDetail handleExecutionNotFound(ExecutionNotFoundException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
         problem.setTitle("Execution not found");
+        problem.setProperty("timestamp", Instant.now());
+        return problem;
+    }
+
+    @ExceptionHandler(IdempotencyKeyConflictException.class)
+    ProblemDetail handleIdempotencyConflict(IdempotencyKeyConflictException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setTitle("Idempotency key conflict");
         problem.setProperty("timestamp", Instant.now());
         return problem;
     }
