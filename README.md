@@ -25,6 +25,8 @@ Agent prototypes become difficult to reason about when prompts, tools, state, an
 
 Executions run asynchronously. The API returns a `PENDING` execution immediately, then the worker persists workflow and step-level state as work progresses. The initial `MOCK` executor is available for end-to-end testing; LLM and external tool execution are not wired yet.
 
+Execution requests also accept an optional `Idempotency-Key` header (up to 128 characters). Reusing the same key for the same workflow returns the original execution instead of creating another run; reusing it for a different workflow returns HTTP 409. Keys are stored with a unique database constraint. The in-process request path serializes key checks; a multi-instance deployment should move this coordination to a shared database-backed atomic claim before being considered fully race-safe.
+
 On application startup, AgentFlow resumes persisted `PENDING` executions. Persisted `RUNNING` executions are marked `FAILED` (including any running step) with an interruption message. They are deliberately not replayed automatically because a step may have completed an external side effect before the process stopped. This avoids silently duplicating side effects; safe retries and idempotency are a future milestone.
 
 ## Planned capabilities
@@ -172,6 +174,14 @@ The response includes an execution `id` and normally starts at `PENDING`. Poll i
 curl http://localhost:8080/api/v1/executions/<EXECUTION_ID>
 ```
 
+You can safely retry the create-execution HTTP request using the same idempotency key:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/workflows/<WORKFLOW_ID>/executions \
+  -H "Idempotency-Key: customer-onboarding-request-001"
+```
+
+Sending this command repeatedly with the same key and workflow returns the same execution ID. The key is scoped globally: using it with a different workflow returns HTTP 409. Omit the header when you intentionally want a new execution.
 For the sample above, expect the execution to reach `COMPLETED` and both steps to reach `SUCCEEDED`. Each mock step returns an output containing `executed successfully`. The mock executor simulates the step; it does not send email or validate a real customer.
 
 ## Engineering principles
@@ -195,6 +205,7 @@ For the sample above, expect the execution to reach `COMPLETED` and both steps t
 - [x] Implement sequential step execution with executor strategies and step-level results.
 - [x] Run workflow execution in the background and poll active executions from the UI.
 - [x] Recover pending executions on startup and safely fail interrupted running executions.
+- [x] Add idempotency-key support to prevent duplicate execution creation on retried requests.
 - [x] Add workflow step editing and richer run inspection.
 - [ ] Add PostgreSQL configuration, integration tests, and local Docker setup.
 
