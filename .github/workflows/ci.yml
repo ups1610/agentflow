@@ -13,6 +13,24 @@ jobs:
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: agentflow_test
+          POSTGRES_USER: agentflow
+          POSTGRES_PASSWORD: agentflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U agentflow -d agentflow_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      AGENTFLOW_TEST_DB_URL: jdbc:postgresql://localhost:5432/agentflow_test
+      AGENTFLOW_TEST_DB_USERNAME: agentflow
+      AGENTFLOW_TEST_DB_PASSWORD: agentflow
     steps:
       - name: Check out source
         uses: actions/checkout@v4
