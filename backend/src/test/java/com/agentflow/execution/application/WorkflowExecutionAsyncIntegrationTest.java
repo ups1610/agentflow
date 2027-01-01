@@ -83,4 +83,35 @@ class WorkflowExecutionAsyncIntegrationTest {
         assertThat(failedStep.getStatus()).isEqualTo(StepExecutionStatus.FAILED);
         assertThat(failedStep.getErrorMessage()).contains("duplicate side effects");
     }
+
+    @Test
+    void repeatedRequestWithSameIdempotencyKeyReturnsOriginalExecution() {
+        Workflow workflow = new Workflow("Idempotency integration " + UUID.randomUUID(), "Idempotency test");
+        workflow.addStep(new WorkflowStep("Single step", "MOCK", "Idempotency", 0, "{}"));
+        workflow = workflowRepository.saveAndFlush(workflow);
+
+        String key = "onboarding-" + UUID.randomUUID();
+        var first = executionService.execute(workflow.getId(), key);
+        var duplicate = executionService.execute(workflow.getId(), key);
+
+        assertThat(duplicate.id()).isEqualTo(first.id());
+        assertThat(executionRepository.findByIdempotencyKey(key)).isPresent();
+        assertThat(executionRepository.findByWorkflowIdOrderByCreatedAtDesc(workflow.getId()))
+                .hasSize(1);
+    }
+
+    @Test
+    void rejectsIdempotencyKeyReusedForAnotherWorkflow() {
+        Workflow firstWorkflow = workflowRepository.saveAndFlush(
+                new Workflow("First idempotency workflow " + UUID.randomUUID(), "First"));
+        Workflow secondWorkflow = workflowRepository.saveAndFlush(
+                new Workflow("Second idempotency workflow " + UUID.randomUUID(), "Second"));
+
+        String key = "shared-key-" + UUID.randomUUID();
+        executionService.execute(firstWorkflow.getId(), key);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> executionService.execute(secondWorkflow.getId(), key))
+                .isInstanceOf(IdempotencyKeyConflictException.class);
+    }
 }
