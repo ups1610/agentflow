@@ -94,6 +94,33 @@ mvn spring-boot:run
 
 The Spring Boot application starts on http://localhost:8080. Check its health at http://localhost:8080/actuator/health. Workflow definitions are stored in a local H2 file database; the H2 console is available at http://localhost:8080/h2-console during development.
 
+### Run with PostgreSQL (optional)
+
+The default local profile uses the H2 file database. To run against PostgreSQL instead, start the database:
+
+```bash
+docker compose up -d postgres
+```
+
+Then start the backend with the PostgreSQL profile:
+
+```bash
+cd backend
+SPRING_PROFILES_ACTIVE=postgres mvn spring-boot:run
+```
+
+On Windows PowerShell, use `$env:SPRING_PROFILES_ACTIVE="postgres"` before running Maven.
+The PostgreSQL profile reads `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`; defaults match the local Compose service. Stop the database with `docker compose down`. Add `-v` only when you intentionally want to delete its persisted volume.
+
+### PostgreSQL integration tests
+
+The backend suite includes a Testcontainers integration test that starts an isolated PostgreSQL 16 container and verifies workflow and execution persistence. It runs automatically where Docker is available and is skipped when Docker is unavailable.
+
+```bash
+cd backend
+mvn test
+```
+
 ### Run the frontend
 
 In a second terminal:
@@ -207,7 +234,7 @@ For the sample above, expect the execution to reach `COMPLETED` and both steps t
 - [x] Recover pending executions on startup and safely fail interrupted running executions.
 - [x] Add idempotency-key support to prevent duplicate execution creation on retried requests.\n- [x] Add retryable-step contract, bounded retries, exponential backoff, step/workflow timeouts, cancellation, and per-attempt execution history.
 - [x] Add workflow step editing and richer run inspection.
-- [ ] Add PostgreSQL configuration, integration tests, and local Docker setup.
+- [x] Add PostgreSQL configuration, integration tests, and local Docker setup.
 
 ## Contributing
 
