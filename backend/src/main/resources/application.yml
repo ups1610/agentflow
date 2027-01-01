@@ -35,4 +35,11 @@ info:
   app:
     name: AgentFlow API
     description: AI workflow orchestration playground
-\nagentflow:\n  execution:\n    max-attempts: 3\n    step-timeout-seconds: 30\n    workflow-timeout-seconds: 300\n    initial-backoff-millis: 250\n    max-backoff-millis: 5000\n
+
+agentflow:
+  execution:
+    max-attempts: 3
+    step-timeout-seconds: 30
+    workflow-timeout-seconds: 300
+    initial-backoff-millis: 250
+    max-backoff-millis: 5000
