@@ -47,7 +47,8 @@ public class WorkflowExecutionService {
     @Transactional public WorkflowExecutionResponse cancel(UUID id) {
         WorkflowExecution execution = executionRepository.findById(id).orElseThrow(() -> new ExecutionNotFoundException(id));
         if (execution.getStatus() == ExecutionStatus.PENDING || execution.getStatus() == ExecutionStatus.RUNNING) {
-            execution.cancel(); executionRepository.save(execution);\n            executionWorker.cancelActiveTask(id);
+            execution.cancel(); executionRepository.save(execution);
+            executionWorker.cancelActiveTask(id);
             stepExecutionRepository.findByExecutionIdAndStatus(id, com.agentflow.execution.domain.StepExecutionStatus.RUNNING)
                     .forEach(step -> { step.cancel("Execution cancelled by request."); stepExecutionRepository.save(step); });
         }
