@@ -208,11 +208,27 @@ function App() {
   }
 
   async function cancelExecution(executionId: string) {
+    setError("");
+    setNotice("");
     try {
-      await api<Execution>(`/executions/${executionId}/cancel`, { method: "POST" });
+      const result = await api<Execution>(`/executions/${executionId}/cancel`, { method: "POST" });
+      setExecutions((current) => current.map((execution) =>
+        execution.id === result.id ? result : execution
+      ));
       if (selectedId) await loadExecutions(selectedId);
-      setNotice("Cancellation requested.");
-    } catch (err) { setError(err instanceof Error ? err.message : "Could not cancel execution"); }
+
+      if (result.status === "CANCELLED") {
+        setNotice("Execution cancelled successfully.");
+      } else if (result.status === "COMPLETED") {
+        setNotice("This execution completed before cancellation could be applied.");
+      } else if (result.status === "FAILED") {
+        setNotice("This execution had already failed; no cancellation was applied.");
+      } else {
+        setNotice(`Cancellation could not be confirmed. Current status: ${result.status}.`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not cancel execution");
+    }
   }
 
   async function deleteWorkflow() {
