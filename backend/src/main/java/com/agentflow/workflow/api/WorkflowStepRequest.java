@@ -14,4 +14,8 @@ public record WorkflowStepRequest(
         @Size(max = 4000) String configurationJson,
         List<@NotNull @PositiveOrZero Integer> dependsOn
 ) {
+    public WorkflowStepRequest(String name, String type, String description, Integer position,
+            String configurationJson) {
+        this(name, type, description, position, configurationJson, List.of());
+    }
 }
