@@ -27,7 +27,8 @@ type StepRun = {
   stepName: string;
   stepType: string;
   position: number;
-  status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED";\n  attemptNumber: number;
+  status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
+  attemptNumber: number;
   output?: string;
   errorMessage?: string;
   startedAt?: string;
@@ -206,7 +207,15 @@ function App() {
     }
   }
 
-  async function cancelExecution(executionId: string) {\n    try {\n      await api<Execution>(`/executions/${executionId}/cancel`, { method: "POST" });\n      if (selectedId) await loadExecutions(selectedId);\n      setNotice("Cancellation requested.");\n    } catch (err) { setError(err instanceof Error ? err.message : "Could not cancel execution"); }\n  }\n\n  async function deleteWorkflow() {
+  async function cancelExecution(executionId: string) {
+    try {
+      await api<Execution>(`/executions/${executionId}/cancel`, { method: "POST" });
+      if (selectedId) await loadExecutions(selectedId);
+      setNotice("Cancellation requested.");
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not cancel execution"); }
+  }
+
+  async function deleteWorkflow() {
     if (!selected || !window.confirm(`Delete "${selected.name}"?`)) return;
     try {
       await api<void>(`/workflows/${selected.id}`, { method: "DELETE" });
