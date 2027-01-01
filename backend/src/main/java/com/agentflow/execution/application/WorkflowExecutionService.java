@@ -33,9 +33,28 @@ public class WorkflowExecutionService {
 
     @Transactional
     public WorkflowExecutionResponse execute(UUID workflowId) {
+        return execute(workflowId, null);
+    }
+
+    @Transactional
+    public WorkflowExecutionResponse execute(UUID workflowId, String idempotencyKey) {
         workflowRepository.findById(workflowId)
                 .orElseThrow(() -> new WorkflowNotFoundException(workflowId));
-        WorkflowExecution execution = executionRepository.save(new WorkflowExecution(workflowId));
+
+        if (idempotencyKey != null) {
+            WorkflowExecution existing = executionRepository.findByIdempotencyKey(idempotencyKey)
+                    .orElse(null);
+            if (existing != null) {
+                if (!existing.getWorkflowId().equals(workflowId)) {
+                    throw new IdempotencyKeyConflictException(
+                            "Idempotency-Key has already been used for a different workflow.");
+                }
+                return toResponse(existing);
+            }
+        }
+
+        WorkflowExecution execution = executionRepository.save(
+                new WorkflowExecution(workflowId, idempotencyKey));
         UUID executionId = execution.getId();
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
