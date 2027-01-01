@@ -27,19 +27,56 @@ public class StepExecution {
     @Column(nullable = false) private Instant createdAt;
     private Instant startedAt;
     private Instant completedAt;
+
     protected StepExecution() {}
+
     public StepExecution(UUID executionId, Long workflowStepId, String stepName, String stepType, Integer position) {
         this(executionId, workflowStepId, stepName, stepType, position, 1);
     }
-    public StepExecution(UUID executionId, Long workflowStepId, String stepName, String stepType, Integer position, Integer attemptNumber) {
-        this.executionId = executionId; this.workflowStepId = workflowStepId; this.stepName = stepName;
-        this.stepType = stepType; this.position = position; this.attemptNumber = attemptNumber;
-        this.status = StepExecutionStatus.PENDING; this.createdAt = Instant.now();
+
+    public StepExecution(UUID executionId, Long workflowStepId, String stepName, String stepType,
+            Integer position, Integer attemptNumber) {
+        this.executionId = executionId;
+        this.workflowStepId = workflowStepId;
+        this.stepName = stepName;
+        this.stepType = stepType;
+        this.position = position;
+        this.attemptNumber = attemptNumber;
+        this.status = StepExecutionStatus.PENDING;
+        this.createdAt = Instant.now();
     }
-    public void start() { status = StepExecutionStatus.RUNNING; startedAt = Instant.now(); }
-    public void succeed(String result) { status = StepExecutionStatus.SUCCEEDED; output = result; completedAt = Instant.now(); }
-    public void fail(String message) { status = StepExecutionStatus.FAILED; errorMessage = message; completedAt = Instant.now(); }
-    public void cancel(String message) { status = StepExecutionStatus.CANCELLED; errorMessage = message; completedAt = Instant.now(); }
+
+    public void start() {
+        if (status == StepExecutionStatus.PENDING) {
+            status = StepExecutionStatus.RUNNING;
+            startedAt = Instant.now();
+        }
+    }
+
+    public void succeed(String result) {
+        if (status == StepExecutionStatus.RUNNING) {
+            status = StepExecutionStatus.SUCCEEDED;
+            output = result;
+            completedAt = Instant.now();
+        }
+    }
+
+    public void fail(String message) {
+        if (status == StepExecutionStatus.RUNNING) {
+            status = StepExecutionStatus.FAILED;
+            errorMessage = message;
+            completedAt = Instant.now();
+        }
+    }
+
+    public void cancel(String message) {
+        if (status == StepExecutionStatus.PENDING || status == StepExecutionStatus.RUNNING) {
+            status = StepExecutionStatus.CANCELLED;
+            errorMessage = message;
+            completedAt = Instant.now();
+        }
+    }
+
     public Long getId() { return id; }
     public UUID getExecutionId() { return executionId; }
     public Long getWorkflowStepId() { return workflowStepId; }
