@@ -37,7 +37,7 @@ public class WorkflowExecutionService {
     }
 
     @Transactional
-    public WorkflowExecutionResponse execute(UUID workflowId, String idempotencyKey) {
+    public synchronized WorkflowExecutionResponse execute(UUID workflowId, String idempotencyKey) {
         workflowRepository.findById(workflowId)
                 .orElseThrow(() -> new WorkflowNotFoundException(workflowId));
 
