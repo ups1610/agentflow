@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface WorkflowExecutionRepository extends JpaRepository<WorkflowExecution, UUID> {
     List<WorkflowExecution> findByWorkflowIdOrderByCreatedAtDesc(UUID workflowId);
@@ -18,6 +19,7 @@ public interface WorkflowExecutionRepository extends JpaRepository<WorkflowExecu
 
     Optional<WorkflowExecution> findByIdempotencyKey(String idempotencyKey);
 
+    @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update WorkflowExecution e set e.status = :cancelled, "
             + "e.errorMessage = :message, e.completedAt = :completedAt "
@@ -26,6 +28,7 @@ public interface WorkflowExecutionRepository extends JpaRepository<WorkflowExecu
             @Param("cancelled") ExecutionStatus cancelled, @Param("message") String message,
             @Param("completedAt") Instant completedAt);
 
+    @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update WorkflowExecution e set e.status = :completed, e.completedAt = :completedAt "
             + "where e.id = :id and e.status = :running")
