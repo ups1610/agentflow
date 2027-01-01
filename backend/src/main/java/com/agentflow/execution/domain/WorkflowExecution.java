@@ -19,6 +19,9 @@ public class WorkflowExecution {
     @Column(nullable = false)
     private UUID workflowId;
 
+    @Column(name = "idempotency_key", unique = true, length = 128)
+    private String idempotencyKey;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ExecutionStatus status;
@@ -36,8 +39,13 @@ public class WorkflowExecution {
     }
 
     public WorkflowExecution(UUID workflowId) {
+        this(workflowId, null);
+    }
+
+    public WorkflowExecution(UUID workflowId, String idempotencyKey) {
         this.id = UUID.randomUUID();
         this.workflowId = workflowId;
+        this.idempotencyKey = idempotencyKey;
         this.status = ExecutionStatus.PENDING;
         this.createdAt = Instant.now();
     }
@@ -60,6 +68,7 @@ public class WorkflowExecution {
 
     public UUID getId() { return id; }
     public UUID getWorkflowId() { return workflowId; }
+    public String getIdempotencyKey() { return idempotencyKey; }
     public ExecutionStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getStartedAt() { return startedAt; }
