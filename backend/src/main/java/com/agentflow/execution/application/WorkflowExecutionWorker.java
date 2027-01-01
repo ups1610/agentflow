@@ -116,6 +116,11 @@ public class WorkflowExecutionWorker {
                             succeeded.add(definition.position());
                             remaining.remove(definition.position());
                         }
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        batch.values().forEach(active -> active.cancel(true));
+                        cancelExecution(executionId);
+                        return;
                     } catch (CancellationException cancelled) {
                         if (isCancelled(executionId)) return;
                         if (failure == null) failure = "Step '" + definition.name() + "' was cancelled unexpectedly.";
@@ -218,6 +223,11 @@ public class WorkflowExecutionWorker {
                 stepExecutionRepository.save(skipped);
             }
         });
+    }
+
+    private void cancelExecution(UUID id) {
+        executionRepository.cancelIfActive(id, List.of(ExecutionStatus.PENDING, ExecutionStatus.RUNNING),
+                ExecutionStatus.CANCELLED, "Execution interrupted.", Instant.now());
     }
 
     private void failExecution(UUID id, String message) {
