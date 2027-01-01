@@ -19,12 +19,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class WorkflowService {
 
     private final WorkflowRepository workflowRepository;
+    private final WorkflowGraphValidator graphValidator = new WorkflowGraphValidator();
 
     public WorkflowService(WorkflowRepository workflowRepository) {
         this.workflowRepository = workflowRepository;
     }
 
     public WorkflowResponse create(WorkflowRequest request) {
+        graphValidator.validate(request.steps());
         Workflow workflow = new Workflow(request.name().trim(), request.description());
         workflow.replaceSteps(toSteps(request.steps()));
         return toResponse(workflowRepository.save(workflow));
@@ -44,6 +46,7 @@ public class WorkflowService {
     }
 
     public WorkflowResponse update(UUID id, WorkflowRequest request) {
+        graphValidator.validate(request.steps());
         Workflow workflow = getWorkflow(id);
         workflow.updateDetails(request.name().trim(), request.description());
         workflow.replaceSteps(toSteps(request.steps()));
@@ -69,7 +72,8 @@ public class WorkflowService {
                         step.type().trim().toUpperCase(),
                         step.description(),
                         step.position(),
-                        step.configurationJson()))
+                        step.configurationJson(),
+                        step.dependsOn()))
                 .toList();
     }
 
@@ -81,7 +85,8 @@ public class WorkflowService {
                         step.getType(),
                         step.getDescription(),
                         step.getPosition(),
-                        step.getConfigurationJson()))
+                        step.getConfigurationJson(),
+                        step.getDependsOn()))
                 .toList();
 
         return new WorkflowResponse(
