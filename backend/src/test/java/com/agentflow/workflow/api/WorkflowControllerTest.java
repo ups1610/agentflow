@@ -67,6 +67,46 @@ class WorkflowControllerTest {
                 .andExpect(jsonPath("$.steps[0].type").value("TOOL"));
     }
 
+
+    @Test
+    void acceptsDependenciesForAnAcyclicWorkflow() throws Exception {
+        mockMvc.perform(post("/api/v1/workflows")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Parallel workflow",
+                                  "steps": [
+                                    {"name": "Start", "type": "MOCK", "position": 0},
+                                    {"name": "Branch A", "type": "MOCK", "position": 1, "dependsOn": [0]},
+                                    {"name": "Branch B", "type": "MOCK", "position": 2, "dependsOn": [0]},
+                                    {"name": "Join", "type": "MOCK", "position": 3, "dependsOn": [1, 2]}
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.steps[3].dependsOn", hasSize(2)))
+                .andExpect(jsonPath("$.steps[3].dependsOn[0]").value(1))
+                .andExpect(jsonPath("$.steps[3].dependsOn[1]").value(2));
+    }
+
+    @Test
+    void rejectsCyclicWorkflowDependencies() throws Exception {
+        mockMvc.perform(post("/api/v1/workflows")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Cyclic workflow",
+                                  "steps": [
+                                    {"name": "A", "type": "MOCK", "position": 0, "dependsOn": [2]},
+                                    {"name": "B", "type": "MOCK", "position": 1, "dependsOn": [0]},
+                                    {"name": "C", "type": "MOCK", "position": 2, "dependsOn": [1]}
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Invalid workflow graph"));
+    }
+
     @Test
     void rejectsBlankWorkflowName() throws Exception {
         String invalidRequest = """
