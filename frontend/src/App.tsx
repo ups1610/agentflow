@@ -27,7 +27,7 @@ type StepRun = {
   stepName: string;
   stepType: string;
   position: number;
-  status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED";
+  status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
   output?: string;
   errorMessage?: string;
   startedAt?: string;
@@ -37,7 +37,7 @@ type StepRun = {
 type Execution = {
   id: string;
   workflowId: string;
-  status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
+  status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
   createdAt: string;
   startedAt?: string;
   completedAt?: string;
@@ -206,7 +206,7 @@ function App() {
     }
   }
 
-  async function deleteWorkflow() {
+  async function cancelExecution(executionId: string) {\n    try {\n      await api<Execution>(`/executions/${executionId}/cancel`, { method: "POST" });\n      if (selectedId) await loadExecutions(selectedId);\n      setNotice("Cancellation requested.");\n    } catch (err) { setError(err instanceof Error ? err.message : "Could not cancel execution"); }\n  }\n\n  async function deleteWorkflow() {
     if (!selected || !window.confirm(`Delete "${selected.name}"?`)) return;
     try {
       await api<void>(`/workflows/${selected.id}`, { method: "DELETE" });
@@ -314,7 +314,7 @@ function App() {
 
             <section className="panel history-panel">
               <div className="panel-heading"><div><p className="eyebrow">OBSERVABILITY</p><h2>Execution history</h2></div><button className="icon-button" onClick={() => void loadExecutions(selected.id)} title="Refresh history">↻</button></div>
-              {executions.length === 0 ? <p className="empty-state">No executions yet. Run this workflow to create the first record.</p> : <div className="execution-list">{executions.map((execution) => <article className="execution-card" key={execution.id}><div className="execution-row"><span className={`execution-dot ${execution.status.toLowerCase()}`} /><div className="execution-copy"><strong>{execution.status}</strong><small>{new Date(execution.createdAt).toLocaleString()}</small><small className="execution-id">{execution.id}</small></div><span className={`execution-status ${execution.status.toLowerCase()}`}>{execution.status}</span></div>{execution.errorMessage && <p className="run-error">{execution.errorMessage}</p>}{execution.steps?.length > 0 && <div className="run-steps">{execution.steps.map((step) => <div className="run-step" key={step.id}><span className={`execution-dot ${step.status.toLowerCase()}`} /><div><b>{step.stepName}</b><small>{step.stepType} · {step.status}</small>{step.output && <code>{step.output}</code>}{step.errorMessage && <small className="run-error">{step.errorMessage}</small>}</div></div>)}</div>}</article>)}</div>}
+              {executions.length === 0 ? <p className="empty-state">No executions yet. Run this workflow to create the first record.</p> : <div className="execution-list">{executions.map((execution) => <article className="execution-card" key={execution.id}><div className="execution-row"><span className={`execution-dot ${execution.status.toLowerCase()}`} /><div className="execution-copy"><strong>{execution.status}</strong><small>{new Date(execution.createdAt).toLocaleString()}</small><small className="execution-id">{execution.id}</small></div><span className={`execution-status ${execution.status.toLowerCase()}`}>{execution.status}</span>{(execution.status === "PENDING" || execution.status === "RUNNING") && <button className="button button-quiet danger" onClick={() => void cancelExecution(execution.id)}>Cancel</button>}</div>{execution.errorMessage && <p className="run-error">{execution.errorMessage}</p>}{execution.steps?.length > 0 && <div className="run-steps">{execution.steps.map((step) => <div className="run-step" key={step.id}><span className={`execution-dot ${step.status.toLowerCase()}`} /><div><b>{step.stepName}</b><small>{step.stepType} · {step.status}</small>{step.output && <code>{step.output}</code>}{step.errorMessage && <small className="run-error">{step.errorMessage}</small>}</div></div>)}</div>}</article>)}</div>}
             </section>
           </> : <section className="panel welcome-panel"><span className="empty-icon">◈</span><h2>Select a workflow</h2><p>Choose a workflow from your library or create a new one to inspect its steps and execution history.</p><button className="button button-primary" onClick={() => setShowCreate(true)}>＋ Create workflow</button></section>}
         </section>
