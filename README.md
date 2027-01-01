@@ -4,7 +4,7 @@
 
 AgentFlow is an evolving platform for designing, executing, and observing tool-using AI agent workflows. It aims to make agent behavior explicit: define steps, connect tools, manage execution state, and inspect what happened.
 
-> Status: workflow CRUD, a connected workflow studio UI, and persisted execution lifecycle APIs are implemented. Sequential step execution with persisted per-step results is now implemented using the initial MOCK executor.
+> Status: workflow CRUD, a connected workflow studio UI, and persisted execution lifecycle APIs are implemented. Sequential background step execution, persisted per-step results, live execution polling, and startup recovery for interrupted runs are implemented using the initial MOCK executor.
 
 ## Why AgentFlow?
 
@@ -23,7 +23,9 @@ Agent prototypes become difficult to reason about when prompts, tools, state, an
 - Trigger an execution and inspect its lifecycle record and history.
 - Use the local Spring Boot API from the Vite development server (CORS enabled for `http://localhost:5173`).
 
-The current execution endpoint records `PENDING` → `RUNNING` → `COMPLETED`; it does not yet invoke individual steps. Step executors and per-step results are planned next.
+Executions run asynchronously. The API returns a `PENDING` execution immediately, then the worker persists workflow and step-level state as work progresses. The initial `MOCK` executor is available for end-to-end testing; LLM and external tool execution are not wired yet.
+
+On application startup, AgentFlow resumes persisted `PENDING` executions. Persisted `RUNNING` executions are marked `FAILED` (including any running step) with an interruption message. They are deliberately not replayed automatically because a step may have completed an external side effect before the process stopped. This avoids silently duplicating side effects; safe retries and idempotency are a future milestone.
 
 ## Planned capabilities
 
@@ -121,11 +123,56 @@ cd frontend && npm run build
 | GET | `/api/v1/workflows/{workflowId}` | Retrieve a workflow and its steps |
 | PUT | `/api/v1/workflows/{workflowId}` | Replace workflow details and steps |
 | DELETE | `/api/v1/workflows/{workflowId}` | Delete a workflow |
-| POST | `/api/v1/workflows/{workflowId}/executions` | Create an execution lifecycle record |
+| POST | `/api/v1/workflows/{workflowId}/executions` | Queue an asynchronous workflow execution |
 | GET | `/api/v1/executions/{executionId}` | Retrieve an execution record |
 | GET | `/api/v1/workflows/{workflowId}/executions` | List workflow execution records |
 
 Workflow requests validate required names, step names/types, field lengths, and non-negative step positions. Missing workflows return a structured 404 response.
+
+## Try a sample workflow
+
+Start the backend and frontend using the commands above. You can create a two-step workflow directly through the API (or use the Workflow Studio UI).
+
+Create a workflow:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/workflows \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Customer onboarding demo",
+    "description": "A simple two-step workflow to verify background execution.",
+    "steps": [
+      {
+        "name": "Validate customer profile",
+        "type": "MOCK",
+        "description": "Simulate checking required customer details.",
+        "position": 0,
+        "configurationJson": "{\\"check\\":\\"profile\\",\\"requiredFields\\":[\\"name\\",\\"email\\"]}"
+      },
+      {
+        "name": "Prepare welcome message",
+        "type": "MOCK",
+        "description": "Simulate preparing a welcome message after validation.",
+        "position": 1,
+        "configurationJson": "{\\"template\\":\\"welcome-v1\\",\\"channel\\":\\"email\\"}"
+      }
+    ]
+  }'
+```
+
+Copy the workflow `id` from the response, then queue an execution:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/workflows/<WORKFLOW_ID>/executions
+```
+
+The response includes an execution `id` and normally starts at `PENDING`. Poll its status (or watch the Workflow Studio UI):
+
+```bash
+curl http://localhost:8080/api/v1/executions/<EXECUTION_ID>
+```
+
+For the sample above, expect the execution to reach `COMPLETED` and both steps to reach `SUCCEEDED`. Each mock step returns an output containing `executed successfully`. The mock executor simulates the step; it does not send email or validate a real customer.
 
 ## Engineering principles
 
@@ -145,8 +192,10 @@ Workflow requests validate required names, step names/types, field lengths, and 
 - [x] Implement workflow CRUD APIs and local persistence.
 - [x] Add a workflow studio UI connected to workflow and execution APIs.
 - [x] Persist workflow execution lifecycle records.
-- [ ] Implement sequential step execution with executor strategies and step-level results.
-- [ ] Add workflow step editing and richer run inspection.
+- [x] Implement sequential step execution with executor strategies and step-level results.
+- [x] Run workflow execution in the background and poll active executions from the UI.
+- [x] Recover pending executions on startup and safely fail interrupted running executions.
+- [x] Add workflow step editing and richer run inspection.
 - [ ] Add PostgreSQL configuration, integration tests, and local Docker setup.
 
 ## Contributing
