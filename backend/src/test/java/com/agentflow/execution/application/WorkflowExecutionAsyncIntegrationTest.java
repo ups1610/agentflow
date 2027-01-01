@@ -84,6 +84,39 @@ class WorkflowExecutionAsyncIntegrationTest {
         assertThat(failedStep.getErrorMessage()).contains("duplicate side effects");
     }
 
+
+    @Test
+    void cancellationWinsOverLateWorkerCompletionAndStepUpdates() {
+        Workflow workflow = workflowRepository.saveAndFlush(
+                new Workflow("Cancellation race " + UUID.randomUUID(), "Cancellation test"));
+        WorkflowExecution execution = new WorkflowExecution(workflow.getId());
+        execution.start();
+        execution = executionRepository.saveAndFlush(execution);
+
+        StepExecution runningStep = new StepExecution(
+                execution.getId(), null, "Long-running step", "MOCK", 0);
+        runningStep.start();
+        runningStep = stepExecutionRepository.saveAndFlush(runningStep);
+
+        var cancelled = executionService.cancel(execution.getId());
+
+        assertThat(cancelled.status()).isEqualTo(ExecutionStatus.CANCELLED);
+        assertThat(cancelled.steps()).hasSize(1);
+        assertThat(cancelled.steps().get(0).status()).isEqualTo(StepExecutionStatus.CANCELLED);
+
+        StepExecution lateUpdate = stepExecutionRepository.findById(runningStep.getId()).orElseThrow();
+        lateUpdate.succeed("late result");
+        lateUpdate.fail("late failure");
+        stepExecutionRepository.saveAndFlush(lateUpdate);
+
+        assertThat(executionRepository.completeIfRunning(execution.getId(), ExecutionStatus.RUNNING,
+                ExecutionStatus.COMPLETED, java.time.Instant.now())).isZero();
+        assertThat(executionRepository.findById(execution.getId()).orElseThrow().getStatus())
+                .isEqualTo(ExecutionStatus.CANCELLED);
+        assertThat(stepExecutionRepository.findById(runningStep.getId()).orElseThrow().getStatus())
+                .isEqualTo(StepExecutionStatus.CANCELLED);
+    }
+
     @Test
     void repeatedRequestWithSameIdempotencyKeyReturnsOriginalExecution() {
         Workflow workflow = new Workflow("Idempotency integration " + UUID.randomUUID(), "Idempotency test");
