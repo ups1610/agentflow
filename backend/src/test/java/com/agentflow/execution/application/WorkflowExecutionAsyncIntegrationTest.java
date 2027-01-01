@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.agentflow.execution.domain.ExecutionStatus;
+import com.agentflow.execution.domain.StepExecution;
 import com.agentflow.execution.domain.StepExecutionStatus;
+import com.agentflow.execution.domain.WorkflowExecution;
 import com.agentflow.execution.infrastructure.StepExecutionRepository;
 import com.agentflow.execution.infrastructure.WorkflowExecutionRepository;
 import com.agentflow.workflow.domain.Workflow;
@@ -20,6 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 class WorkflowExecutionAsyncIntegrationTest {
     @Autowired private WorkflowRepository workflowRepository;
     @Autowired private WorkflowExecutionService executionService;
+    @Autowired private WorkflowExecutionRecovery executionRecovery;
     @Autowired private WorkflowExecutionRepository executionRepository;
     @Autowired private StepExecutionRepository stepExecutionRepository;
 
@@ -48,5 +51,36 @@ class WorkflowExecutionAsyncIntegrationTest {
                 assertThat(step.getCompletedAt()).isNotNull();
             });
         });
+    }
+
+    @Test
+    void recoveryResumesPendingExecutionsAndFailsInterruptedRunningExecutions() {
+        Workflow workflow = new Workflow("Recovery integration " + UUID.randomUUID(), "Recovery test");
+        workflow.addStep(new WorkflowStep("Recoverable step", "MOCK", "Safe to resume", 0, "{}"));
+        workflow = workflowRepository.saveAndFlush(workflow);
+
+        WorkflowExecution pending = executionRepository.saveAndFlush(new WorkflowExecution(workflow.getId()));
+
+        WorkflowExecution interrupted = new WorkflowExecution(workflow.getId());
+        interrupted.start();
+        interrupted = executionRepository.saveAndFlush(interrupted);
+        StepExecution runningStep = new StepExecution(
+                interrupted.getId(), null, "Interrupted step", "MOCK", 0);
+        runningStep.start();
+        stepExecutionRepository.saveAndFlush(runningStep);
+
+        executionRecovery.recoverAfterStartup();
+
+        UUID pendingId = pending.getId();
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                assertThat(executionRepository.findById(pendingId).orElseThrow().getStatus())
+                        .isEqualTo(ExecutionStatus.COMPLETED));
+
+        var failedExecution = executionRepository.findById(interrupted.getId()).orElseThrow();
+        assertThat(failedExecution.getStatus()).isEqualTo(ExecutionStatus.FAILED);
+        assertThat(failedExecution.getErrorMessage()).contains("application restart");
+        var failedStep = stepExecutionRepository.findById(runningStep.getId()).orElseThrow();
+        assertThat(failedStep.getStatus()).isEqualTo(StepExecutionStatus.FAILED);
+        assertThat(failedStep.getErrorMessage()).contains("duplicate side effects");
     }
 }
