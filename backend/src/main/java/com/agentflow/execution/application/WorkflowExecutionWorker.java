@@ -14,7 +14,10 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.Executor;\nimport java.util.concurrent.ConcurrentHashMap;\nimport java.util.concurrent.CancellationException;\nimport java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CancellationException;
+import java.util.Map;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -38,7 +41,8 @@ public class WorkflowExecutionWorker {
     private final long stepTimeoutSeconds;
     private final long workflowTimeoutSeconds;
     private final long initialBackoffMillis;
-    private final long maxBackoffMillis;\n    private final Map<UUID, FutureTask<String>> activeTasks = new ConcurrentHashMap<>();
+    private final long maxBackoffMillis;
+    private final Map<UUID, FutureTask<String>> activeTasks = new ConcurrentHashMap<>();
 
     public WorkflowExecutionWorker(WorkflowRepository workflowRepository,
             WorkflowExecutionRepository executionRepository, StepExecutionRepository stepExecutionRepository,
@@ -107,7 +111,8 @@ public class WorkflowExecutionWorker {
                             failExecution(executionId, "Step '" + definition.name() + "' failed: " + message); return;
                         }
                     }
-                    activeTasks.remove(executionId);\n                    if (!succeeded && attempt < maxAttempts) {
+                    activeTasks.remove(executionId);
+                    if (!succeeded && attempt < maxAttempts) {
                         try { Thread.sleep(Math.min(maxBackoffMillis, initialBackoffMillis * (1L << Math.min(attempt - 1, 20)))); }
                         catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); cancelExecution(executionId); return; }
                     }
@@ -124,7 +129,12 @@ public class WorkflowExecutionWorker {
         }
     }
 
-    public void cancelActiveTask(UUID executionId) {\n        FutureTask<String> task = activeTasks.get(executionId);\n        if (task != null) task.cancel(true);\n    }\n\n    private boolean isCancelled(UUID id) {
+    public void cancelActiveTask(UUID executionId) {
+        FutureTask<String> task = activeTasks.get(executionId);
+        if (task != null) task.cancel(true);
+    }
+
+    private boolean isCancelled(UUID id) {
         return executionRepository.findById(id).map(e -> e.getStatus() == ExecutionStatus.CANCELLED).orElse(true);
     }
     private void failAttempt(Long id, String message) {
