@@ -114,12 +114,34 @@ The PostgreSQL profile reads `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`; default
 
 ### PostgreSQL integration tests
 
-The backend suite includes a Testcontainers integration test that starts an isolated PostgreSQL 16 container and verifies workflow and execution persistence. It runs automatically where Docker is available and is skipped when Docker is unavailable.
+The PostgreSQL integration test runs when `AGENTFLOW_TEST_DB_URL`, `AGENTFLOW_TEST_DB_USERNAME`, and `AGENTFLOW_TEST_DB_PASSWORD` are set. GitHub Actions supplies a PostgreSQL 16 service container, so CI executes this test rather than silently skipping it.
+
+For a local run, start the Compose database and configure the test connection:
 
 ```bash
+docker compose up -d postgres
 cd backend
+```
+
+On macOS/Linux:
+
+```bash
+export AGENTFLOW_TEST_DB_URL=jdbc:postgresql://localhost:5432/agentflow
+export AGENTFLOW_TEST_DB_USERNAME=agentflow
+export AGENTFLOW_TEST_DB_PASSWORD=agentflow
 mvn test
 ```
+
+On Windows PowerShell:
+
+```powershell
+$env:AGENTFLOW_TEST_DB_URL="jdbc:postgresql://localhost:5432/agentflow"
+$env:AGENTFLOW_TEST_DB_USERNAME="agentflow"
+$env:AGENTFLOW_TEST_DB_PASSWORD="agentflow"
+mvn test
+```
+
+Without these test database variables, the PostgreSQL integration test is skipped; the regular H2-backed unit and application tests still run.
 
 ### Run the frontend
 
