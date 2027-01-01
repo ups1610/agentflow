@@ -75,10 +75,11 @@ public class WorkflowExecutionWorker {
                 if (Instant.now().isAfter(deadline)) { failExecution(executionId, "Workflow timeout exceeded."); return; }
                 boolean succeeded = false;
                 for (int attempt = 1; attempt <= maxAttempts && !succeeded; attempt++) {
+                    final int attemptNumber = attempt;
                     if (isCancelled(executionId)) return;
                     StepExecution step = transactions.execute(status -> {
                         StepExecution created = stepExecutionRepository.save(new StepExecution(executionId,
-                                definition.id(), definition.name(), definition.type(), definition.position(), attempt));
+                                definition.id(), definition.name(), definition.type(), definition.position(), attemptNumber));
                         created.start(); return stepExecutionRepository.save(created);
                     });
                     try {
