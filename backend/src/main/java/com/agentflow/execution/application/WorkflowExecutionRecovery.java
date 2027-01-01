@@ -1,7 +1,6 @@
 package com.agentflow.execution.application;
 
 import com.agentflow.execution.domain.ExecutionStatus;
-import com.agentflow.execution.domain.StepExecution;
 import com.agentflow.execution.domain.StepExecutionStatus;
 import com.agentflow.execution.domain.WorkflowExecution;
 import com.agentflow.execution.infrastructure.StepExecutionRepository;
@@ -16,9 +15,9 @@ import org.springframework.stereotype.Component;
 /**
  * Reconciles persisted executions after a process restart.
  *
- * PENDING executions have not started any step and can safely be dispatched.
  * RUNNING executions are failed rather than replayed because a step may have
- * performed an external side effect before the process stopped.
+ * performed an external side effect before the process stopped. PENDING
+ * executions can safely be dispatched after interrupted executions are handled.
  */
 @Component
 public class WorkflowExecutionRecovery {
@@ -40,12 +39,9 @@ public class WorkflowExecutionRecovery {
 
     @EventListener(ApplicationReadyEvent.class)
     public void recoverAfterStartup() {
-        List<WorkflowExecution> pending = executionRepository.findByStatus(ExecutionStatus.PENDING);
-        pending.forEach(execution -> {
-            log.info("Resuming pending workflow execution {}", execution.getId());
-            executionWorker.executeAsync(execution.getId());
-        });
-
+        // Reconcile the RUNNING snapshot before dispatching pending work. Otherwise
+        // a fast async worker can change a PENDING row to RUNNING between the two
+        // queries and the recovery pass would incorrectly fail a fresh execution.
         List<WorkflowExecution> running = executionRepository.findByStatus(ExecutionStatus.RUNNING);
         for (WorkflowExecution execution : running) {
             stepExecutionRepository.findByExecutionIdAndStatus(
@@ -58,5 +54,11 @@ public class WorkflowExecutionRecovery {
             executionRepository.save(execution);
             log.warn("Marked interrupted workflow execution {} as FAILED", execution.getId());
         }
+
+        List<WorkflowExecution> pending = executionRepository.findByStatus(ExecutionStatus.PENDING);
+        pending.forEach(execution -> {
+            log.info("Resuming pending workflow execution {}", execution.getId());
+            executionWorker.executeAsync(execution.getId());
+        });
     }
 }
