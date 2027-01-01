@@ -41,7 +41,7 @@ class WorkflowExecutionServiceTest {
                 .thenReturn(Optional.of(new Workflow("Demo workflow", "Test workflow")));
         when(executionRepository.save(org.mockito.ArgumentMatchers.any(WorkflowExecution.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(stepExecutionRepository.findByExecutionIdOrderByPositionAsc(
+        when(stepExecutionRepository.findByExecutionIdOrderByPositionAscAttemptNumberAsc(
                 org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
 
         TransactionSynchronizationManager.initSynchronization();

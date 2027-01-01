@@ -23,7 +23,7 @@ Agent prototypes become difficult to reason about when prompts, tools, state, an
 - Trigger an execution and inspect its lifecycle record and history.
 - Use the local Spring Boot API from the Vite development server (CORS enabled for `http://localhost:5173`).
 
-Executions run asynchronously. The API returns a `PENDING` execution immediately, then the worker persists workflow and step-level state as work progresses. The initial `MOCK` executor is available for end-to-end testing; LLM and external tool execution are not wired yet.
+Executions run asynchronously. The API returns a `PENDING` execution immediately, then the worker persists workflow and step-level state as work progresses. The initial `MOCK` executor is available for end-to-end testing; LLM and external tool execution are not wired yet.\n\nTransient step failures can be retried when an executor throws `RetryableStepException`. Every attempt is stored as a separate step-execution record with its attempt number, timestamps, output, and error. Defaults are three attempts, a 30-second step timeout, a 300-second workflow timeout, and exponential backoff starting at 250 ms (capped at 5 seconds). Override these under `agentflow.execution` in `application.yml`. Timeouts interrupt the worker task, but an executor that ignores thread interruption may continue running; external side effects must still be idempotent.\n\nCancel a pending or running execution with `POST /api/v1/executions/{executionId}/cancel`. Cancellation is persisted and prevents subsequent steps from starting. An already-running external operation is interrupted best-effort, so executor implementations should honor interruption and use downstream idempotency.
 
 Execution requests also accept an optional `Idempotency-Key` header (up to 128 characters). Reusing the same key for the same workflow returns the original execution instead of creating another run; reusing it for a different workflow returns HTTP 409. Keys are stored with a unique database constraint. The in-process request path serializes key checks; a multi-instance deployment should move this coordination to a shared database-backed atomic claim before being considered fully race-safe.
 
@@ -126,7 +126,7 @@ cd frontend && npm run build
 | PUT | `/api/v1/workflows/{workflowId}` | Replace workflow details and steps |
 | DELETE | `/api/v1/workflows/{workflowId}` | Delete a workflow |
 | POST | `/api/v1/workflows/{workflowId}/executions` | Queue an asynchronous workflow execution |
-| GET | `/api/v1/executions/{executionId}` | Retrieve an execution record |
+| GET | `/api/v1/executions/{executionId}` | Retrieve an execution record |\n| POST | `/api/v1/executions/{executionId}/cancel` | Cancel a pending or running execution |
 | GET | `/api/v1/workflows/{workflowId}/executions` | List workflow execution records |
 
 Workflow requests validate required names, step names/types, field lengths, and non-negative step positions. Missing workflows return a structured 404 response.
@@ -205,7 +205,7 @@ For the sample above, expect the execution to reach `COMPLETED` and both steps t
 - [x] Implement sequential step execution with executor strategies and step-level results.
 - [x] Run workflow execution in the background and poll active executions from the UI.
 - [x] Recover pending executions on startup and safely fail interrupted running executions.
-- [x] Add idempotency-key support to prevent duplicate execution creation on retried requests.
+- [x] Add idempotency-key support to prevent duplicate execution creation on retried requests.\n- [x] Add retryable-step contract, bounded retries, exponential backoff, step/workflow timeouts, cancellation, and per-attempt execution history.
 - [x] Add workflow step editing and richer run inspection.
 - [ ] Add PostgreSQL configuration, integration tests, and local Docker setup.
 

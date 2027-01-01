@@ -14,77 +14,39 @@ import java.util.UUID;
 @Entity
 @Table(name = "step_executions")
 public class StepExecution {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @Column(nullable = false)
-    private UUID executionId;
-
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
+    @Column(nullable = false) private UUID executionId;
     private Long workflowStepId;
-
-    @Column(nullable = false, length = 80)
-    private String stepName;
-
-    @Column(nullable = false, length = 40)
-    private String stepType;
-
-    @Column(nullable = false)
-    private Integer position;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private StepExecutionStatus status;
-
-    @Column(length = 4000)
-    private String output;
-
-    @Column(length = 2000)
-    private String errorMessage;
-
-    @Column(nullable = false)
-    private Instant createdAt;
-
+    @Column(nullable = false, length = 80) private String stepName;
+    @Column(nullable = false, length = 40) private String stepType;
+    @Column(nullable = false) private Integer position;
+    @Column(nullable = false) private Integer attemptNumber;
+    @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) private StepExecutionStatus status;
+    @Column(length = 4000) private String output;
+    @Column(length = 2000) private String errorMessage;
+    @Column(nullable = false) private Instant createdAt;
     private Instant startedAt;
     private Instant completedAt;
-
-    protected StepExecution() {
-    }
-
+    protected StepExecution() {}
     public StepExecution(UUID executionId, Long workflowStepId, String stepName, String stepType, Integer position) {
-        this.executionId = executionId;
-        this.workflowStepId = workflowStepId;
-        this.stepName = stepName;
-        this.stepType = stepType;
-        this.position = position;
-        this.status = StepExecutionStatus.PENDING;
-        this.createdAt = Instant.now();
+        this(executionId, workflowStepId, stepName, stepType, position, 1);
     }
-
-    public void start() {
-        status = StepExecutionStatus.RUNNING;
-        startedAt = Instant.now();
+    public StepExecution(UUID executionId, Long workflowStepId, String stepName, String stepType, Integer position, Integer attemptNumber) {
+        this.executionId = executionId; this.workflowStepId = workflowStepId; this.stepName = stepName;
+        this.stepType = stepType; this.position = position; this.attemptNumber = attemptNumber;
+        this.status = StepExecutionStatus.PENDING; this.createdAt = Instant.now();
     }
-
-    public void succeed(String result) {
-        status = StepExecutionStatus.SUCCEEDED;
-        output = result;
-        completedAt = Instant.now();
-    }
-
-    public void fail(String message) {
-        status = StepExecutionStatus.FAILED;
-        errorMessage = message;
-        completedAt = Instant.now();
-    }
-
+    public void start() { status = StepExecutionStatus.RUNNING; startedAt = Instant.now(); }
+    public void succeed(String result) { status = StepExecutionStatus.SUCCEEDED; output = result; completedAt = Instant.now(); }
+    public void fail(String message) { status = StepExecutionStatus.FAILED; errorMessage = message; completedAt = Instant.now(); }
+    public void cancel(String message) { status = StepExecutionStatus.CANCELLED; errorMessage = message; completedAt = Instant.now(); }
     public Long getId() { return id; }
     public UUID getExecutionId() { return executionId; }
     public Long getWorkflowStepId() { return workflowStepId; }
     public String getStepName() { return stepName; }
     public String getStepType() { return stepType; }
     public Integer getPosition() { return position; }
+    public Integer getAttemptNumber() { return attemptNumber; }
     public StepExecutionStatus getStatus() { return status; }
     public String getOutput() { return output; }
     public String getErrorMessage() { return errorMessage; }

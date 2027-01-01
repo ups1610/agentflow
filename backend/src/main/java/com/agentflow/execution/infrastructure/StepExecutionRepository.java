@@ -7,7 +7,7 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface StepExecutionRepository extends JpaRepository<StepExecution, Long> {
+    List<StepExecution> findByExecutionIdOrderByPositionAscAttemptNumberAsc(UUID executionId);
     List<StepExecution> findByExecutionIdOrderByPositionAsc(UUID executionId);
-
     List<StepExecution> findByExecutionIdAndStatus(UUID executionId, StepExecutionStatus status);
 }

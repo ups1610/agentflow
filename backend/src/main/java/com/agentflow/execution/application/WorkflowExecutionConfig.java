@@ -12,11 +12,13 @@ public class WorkflowExecutionConfig {
     @Bean(name = "workflowExecutor")
     public Executor workflowExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(2);
-        executor.setMaxPoolSize(4);
-        executor.setQueueCapacity(100);
-        executor.setThreadNamePrefix("workflow-run-");
-        executor.initialize();
-        return executor;
+        executor.setCorePoolSize(2); executor.setMaxPoolSize(4); executor.setQueueCapacity(100);
+        executor.setThreadNamePrefix("workflow-run-"); executor.initialize(); return executor;
+    }
+    @Bean(name = "stepExecutor")
+    public Executor stepExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(4); executor.setMaxPoolSize(16); executor.setQueueCapacity(200);
+        executor.setThreadNamePrefix("workflow-step-"); executor.initialize(); return executor;
     }
 }
