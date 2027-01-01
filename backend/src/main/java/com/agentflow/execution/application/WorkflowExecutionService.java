@@ -2,6 +2,7 @@ package com.agentflow.execution.application;
 
 import com.agentflow.execution.api.StepExecutionResponse;
 import com.agentflow.execution.api.WorkflowExecutionResponse;
+import com.agentflow.execution.domain.ExecutionStatus;
 import com.agentflow.execution.domain.WorkflowExecution;
 import com.agentflow.execution.infrastructure.StepExecutionRepository;
 import com.agentflow.execution.infrastructure.WorkflowExecutionRepository;
@@ -20,76 +21,51 @@ public class WorkflowExecutionService {
     private final WorkflowExecutionRepository executionRepository;
     private final StepExecutionRepository stepExecutionRepository;
     private final WorkflowExecutionWorker executionWorker;
-
-    public WorkflowExecutionService(WorkflowRepository workflowRepository,
-            WorkflowExecutionRepository executionRepository,
-            StepExecutionRepository stepExecutionRepository,
-            WorkflowExecutionWorker executionWorker) {
-        this.workflowRepository = workflowRepository;
-        this.executionRepository = executionRepository;
-        this.stepExecutionRepository = stepExecutionRepository;
-        this.executionWorker = executionWorker;
+    public WorkflowExecutionService(WorkflowRepository workflowRepository, WorkflowExecutionRepository executionRepository,
+            StepExecutionRepository stepExecutionRepository, WorkflowExecutionWorker executionWorker) {
+        this.workflowRepository = workflowRepository; this.executionRepository = executionRepository;
+        this.stepExecutionRepository = stepExecutionRepository; this.executionWorker = executionWorker;
     }
-
-    @Transactional
-    public WorkflowExecutionResponse execute(UUID workflowId) {
-        return execute(workflowId, null);
-    }
-
-    @Transactional
-    public synchronized WorkflowExecutionResponse execute(UUID workflowId, String idempotencyKey) {
-        workflowRepository.findById(workflowId)
-                .orElseThrow(() -> new WorkflowNotFoundException(workflowId));
-
-        if (idempotencyKey != null) {
-            WorkflowExecution existing = executionRepository.findByIdempotencyKey(idempotencyKey)
-                    .orElse(null);
+    @Transactional public WorkflowExecutionResponse execute(UUID workflowId) { return execute(workflowId, null); }
+    @Transactional public synchronized WorkflowExecutionResponse execute(UUID workflowId, String key) {
+        workflowRepository.findById(workflowId).orElseThrow(() -> new WorkflowNotFoundException(workflowId));
+        if (key != null) {
+            WorkflowExecution existing = executionRepository.findByIdempotencyKey(key).orElse(null);
             if (existing != null) {
-                if (!existing.getWorkflowId().equals(workflowId)) {
-                    throw new IdempotencyKeyConflictException(
-                            "Idempotency-Key has already been used for a different workflow.");
-                }
+                if (!existing.getWorkflowId().equals(workflowId))
+                    throw new IdempotencyKeyConflictException("Idempotency-Key has already been used for a different workflow.");
                 return toResponse(existing);
             }
         }
-
-        WorkflowExecution execution = executionRepository.save(
-                new WorkflowExecution(workflowId, idempotencyKey));
-        UUID executionId = execution.getId();
+        WorkflowExecution execution = executionRepository.save(new WorkflowExecution(workflowId, key));
+        UUID id = execution.getId();
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                executionWorker.executeAsync(executionId);
-            }
+            @Override public void afterCommit() { executionWorker.executeAsync(id); }
         });
         return toResponse(execution);
     }
-
-    @Transactional(readOnly = true)
-    public WorkflowExecutionResponse findById(UUID executionId) {
-        return executionRepository.findById(executionId)
-                .map(this::toResponse)
-                .orElseThrow(() -> new ExecutionNotFoundException(executionId));
+    @Transactional public WorkflowExecutionResponse cancel(UUID id) {
+        WorkflowExecution execution = executionRepository.findById(id).orElseThrow(() -> new ExecutionNotFoundException(id));
+        if (execution.getStatus() == ExecutionStatus.PENDING || execution.getStatus() == ExecutionStatus.RUNNING) {
+            execution.cancel(); executionRepository.save(execution);
+            stepExecutionRepository.findByExecutionIdAndStatus(id, com.agentflow.execution.domain.StepExecutionStatus.RUNNING)
+                    .forEach(step -> { step.cancel("Execution cancelled by request."); stepExecutionRepository.save(step); });
+        }
+        return toResponse(execution);
     }
-
-    @Transactional(readOnly = true)
-    public List<WorkflowExecutionResponse> findByWorkflowId(UUID workflowId) {
-        workflowRepository.findById(workflowId)
-                .orElseThrow(() -> new WorkflowNotFoundException(workflowId));
-        return executionRepository.findByWorkflowIdOrderByCreatedAtDesc(workflowId)
-                .stream().map(this::toResponse).toList();
+    @Transactional(readOnly = true) public WorkflowExecutionResponse findById(UUID id) {
+        return executionRepository.findById(id).map(this::toResponse).orElseThrow(() -> new ExecutionNotFoundException(id));
     }
-
-    private WorkflowExecutionResponse toResponse(WorkflowExecution execution) {
-        List<StepExecutionResponse> steps = stepExecutionRepository
-                .findByExecutionIdOrderByPositionAsc(execution.getId()).stream()
-                .map(step -> new StepExecutionResponse(step.getId(), step.getExecutionId(),
-                        step.getWorkflowStepId(), step.getStepName(), step.getStepType(),
-                        step.getPosition(), step.getStatus(), step.getOutput(), step.getErrorMessage(),
-                        step.getCreatedAt(), step.getStartedAt(), step.getCompletedAt()))
-                .toList();
-        return new WorkflowExecutionResponse(execution.getId(), execution.getWorkflowId(),
-                execution.getStatus(), execution.getCreatedAt(), execution.getStartedAt(),
-                execution.getCompletedAt(), execution.getErrorMessage(), steps);
+    @Transactional(readOnly = true) public List<WorkflowExecutionResponse> findByWorkflowId(UUID id) {
+        workflowRepository.findById(id).orElseThrow(() -> new WorkflowNotFoundException(id));
+        return executionRepository.findByWorkflowIdOrderByCreatedAtDesc(id).stream().map(this::toResponse).toList();
+    }
+    private WorkflowExecutionResponse toResponse(WorkflowExecution e) {
+        List<StepExecutionResponse> steps = stepExecutionRepository.findByExecutionIdOrderByPositionAscAttemptNumberAsc(e.getId())
+                .stream().map(s -> new StepExecutionResponse(s.getId(), s.getExecutionId(), s.getWorkflowStepId(),
+                        s.getStepName(), s.getStepType(), s.getPosition(), s.getStatus(), s.getOutput(),
+                        s.getErrorMessage(), s.getCreatedAt(), s.getStartedAt(), s.getCompletedAt(), s.getAttemptNumber())).toList();
+        return new WorkflowExecutionResponse(e.getId(), e.getWorkflowId(), e.getStatus(), e.getCreatedAt(),
+                e.getStartedAt(), e.getCompletedAt(), e.getErrorMessage(), steps);
     }
 }
