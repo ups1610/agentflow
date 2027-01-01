@@ -161,11 +161,12 @@ public class WorkflowExecutionWorker {
 
         String lastMessage = "Step failed.";
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            final int attemptNumber = attempt;
             if (isCancelled(executionId)) throw new CancellationException("Workflow cancelled.");
             if (Instant.now().isAfter(deadline)) return new StepOutcome(false, "Workflow timeout exceeded.");
             StepExecution step = transactions.execute(status -> {
                 StepExecution created = stepExecutionRepository.save(new StepExecution(executionId,
-                        definition.id(), definition.name(), definition.type(), definition.position(), attempt));
+                        definition.id(), definition.name(), definition.type(), definition.position(), attemptNumber));
                 created.start();
                 return stepExecutionRepository.save(created);
             });
