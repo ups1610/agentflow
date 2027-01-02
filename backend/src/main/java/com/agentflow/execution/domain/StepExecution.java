@@ -69,6 +69,14 @@ public class StepExecution {
         }
     }
 
+    public void skip(String message) {
+        if (status == StepExecutionStatus.PENDING) {
+            status = StepExecutionStatus.SKIPPED;
+            errorMessage = message;
+            completedAt = Instant.now();
+        }
+    }
+
     public void cancel(String message) {
         if (status == StepExecutionStatus.PENDING || status == StepExecutionStatus.RUNNING) {
             status = StepExecutionStatus.CANCELLED;
