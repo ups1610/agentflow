@@ -131,6 +131,9 @@ public class WorkflowExecutionWorker {
                         Throwable cause = exception.getCause() == null ? exception : exception.getCause();
                         if (failure == null) failure = "Step '" + definition.name() + "' failed: " + cause.getMessage();
                     } finally {
+                        // A ready step has already received an execution attempt (or timed out).
+                        // Do not create a second synthetic SKIPPED attempt for it below.
+                        remaining.remove(definition.position());
                         tasks.remove(task);
                     }
                 }
