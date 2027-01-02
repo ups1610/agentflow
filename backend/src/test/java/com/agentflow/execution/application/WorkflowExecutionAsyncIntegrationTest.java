@@ -147,4 +147,45 @@ class WorkflowExecutionAsyncIntegrationTest {
                 () -> executionService.execute(secondWorkflow.getId(), key))
                 .isInstanceOf(IdempotencyKeyConflictException.class);
     }
+    @Test
+    void dagJoinStepRunsOnlyAfterBothDependenciesSucceed() {
+        Workflow workflow = new Workflow("DAG join " + UUID.randomUUID(), "DAG dependency test");
+        workflow.addStep(new WorkflowStep("Branch A", "MOCK", "A", 0, "{}", java.util.List.of()));
+        workflow.addStep(new WorkflowStep("Branch B", "MOCK", "B", 1, "{}", java.util.List.of()));
+        workflow.addStep(new WorkflowStep("Join", "MOCK", "Join", 2, "{}", java.util.List.of(0, 1)));
+        workflow = workflowRepository.saveAndFlush(workflow);
+
+        UUID executionId = executionService.execute(workflow.getId()).id();
+
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            assertThat(executionRepository.findById(executionId).orElseThrow().getStatus())
+                    .isEqualTo(ExecutionStatus.COMPLETED);
+            var steps = stepExecutionRepository.findByExecutionIdOrderByPositionAsc(executionId);
+            assertThat(steps).hasSize(3);
+            assertThat(steps).allSatisfy(step ->
+                    assertThat(step.getStatus()).isEqualTo(StepExecutionStatus.SUCCEEDED));
+            assertThat(steps.get(2).getStartedAt()).isAfterOrEqualTo(steps.get(0).getCompletedAt());
+            assertThat(steps.get(2).getStartedAt()).isAfterOrEqualTo(steps.get(1).getCompletedAt());
+        });
+    }
+
+    @Test
+    void failedDependencySkipsDownstreamSteps() {
+        Workflow workflow = new Workflow("DAG failure " + UUID.randomUUID(), "DAG failure propagation test");
+        workflow.addStep(new WorkflowStep("Unsupported", "UNKNOWN", "Must fail", 0, "{}", java.util.List.of()));
+        workflow.addStep(new WorkflowStep("Downstream", "MOCK", "Must be skipped", 1, "{}", java.util.List.of(0)));
+        workflow = workflowRepository.saveAndFlush(workflow);
+
+        UUID executionId = executionService.execute(workflow.getId()).id();
+
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            assertThat(executionRepository.findById(executionId).orElseThrow().getStatus())
+                    .isEqualTo(ExecutionStatus.FAILED);
+            var steps = stepExecutionRepository.findByExecutionIdOrderByPositionAsc(executionId);
+            assertThat(steps).hasSize(2);
+            assertThat(steps.get(0).getStatus()).isEqualTo(StepExecutionStatus.FAILED);
+            assertThat(steps.get(1).getStatus()).isEqualTo(StepExecutionStatus.SKIPPED);
+        });
+    }
+
 }
