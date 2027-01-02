@@ -194,6 +194,16 @@ public class WorkflowExecutionWorker {
             } catch (CancellationException cancelled) {
                 throw cancelled;
             } catch (Exception exception) {
+                // Cancellation may interrupt an executor while it is running. Do not turn
+                // that interruption into a FAILED attempt after the execution was cancelled.
+                if (isCancelled(executionId)) {
+                    transactions.executeWithoutResult(status -> {
+                        StepExecution current = stepExecutionRepository.findById(step.getId()).orElseThrow();
+                        current.cancel("Execution cancelled.");
+                        stepExecutionRepository.save(current);
+                    });
+                    throw new CancellationException("Workflow cancelled.");
+                }
                 lastMessage = exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage();
                 String message = lastMessage;
                 transactions.executeWithoutResult(status -> {
