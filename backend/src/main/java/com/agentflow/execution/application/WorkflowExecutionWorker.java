@@ -155,9 +155,6 @@ public class WorkflowExecutionWorker {
     }
 
     private StepOutcome executeStep(UUID executionId, StepDefinition definition, Instant deadline) throws Exception {
-        StepExecutor executor = stepExecutors.stream().filter(candidate -> candidate.supports(definition.type()))
-                .findFirst().orElseThrow(() -> new IllegalArgumentException(
-                        "No executor registered for step type: " + definition.type()));
         WorkflowStep snapshot = new WorkflowStep(definition.name(), definition.type(),
                 definition.description(), definition.position(), definition.configurationJson(), definition.dependsOn());
 
@@ -173,6 +170,10 @@ public class WorkflowExecutionWorker {
                 return stepExecutionRepository.save(created);
             });
             try {
+                StepExecutor executor = stepExecutors.stream()
+                        .filter(candidate -> candidate.supports(definition.type()))
+                        .findFirst().orElseThrow(() -> new IllegalArgumentException(
+                                "No executor registered for step type: " + definition.type()));
                 String output = executor.execute(snapshot);
                 transactions.executeWithoutResult(status -> {
                     StepExecution current = stepExecutionRepository.findById(step.getId()).orElseThrow();
