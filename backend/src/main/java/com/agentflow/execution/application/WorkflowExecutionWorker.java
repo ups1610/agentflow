@@ -126,6 +126,8 @@ public class WorkflowExecutionWorker {
                         if (failure == null) failure = "Step '" + definition.name() + "' was cancelled unexpectedly.";
                     } catch (TimeoutException timeout) {
                         task.cancel(true);
+                        cancelRunningStep(executionId, definition.position(),
+                                "Cancelled because the step execution deadline was exceeded.");
                         if (failure == null) failure = "Step '" + definition.name() + "' exceeded its execution deadline.";
                     } catch (ExecutionException exception) {
                         Throwable cause = exception.getCause() == null ? exception : exception.getCause();
@@ -141,6 +143,7 @@ public class WorkflowExecutionWorker {
                 if (failure != null) {
                     batch.values().forEach(task -> { if (!task.isDone()) task.cancel(true); tasks.remove(task); });
                     if (isCancelled(executionId)) return;
+                    cancelOutstandingSteps(executionId, "Cancelled because a parallel step failed.");
                     failExecution(executionId, failure);
                     skipRemaining(executionId, remaining.values(), "Skipped because an upstream dependency failed.");
                     return;
@@ -227,6 +230,26 @@ public class WorkflowExecutionWorker {
                 stepExecutionRepository.save(skipped);
             }
         });
+    }
+
+    private void cancelOutstandingSteps(UUID executionId, String reason) {
+        transactions.executeWithoutResult(status ->
+                stepExecutionRepository.findByExecutionIdAndStatus(executionId,
+                        com.agentflow.execution.domain.StepExecutionStatus.RUNNING).forEach(step -> {
+                    step.cancel(reason);
+                    stepExecutionRepository.save(step);
+                }));
+    }
+
+    private void cancelRunningStep(UUID executionId, Integer position, String reason) {
+        transactions.executeWithoutResult(status ->
+                stepExecutionRepository.findByExecutionIdAndStatus(executionId,
+                        com.agentflow.execution.domain.StepExecutionStatus.RUNNING).stream()
+                        .filter(step -> step.getPosition().equals(position))
+                        .forEach(step -> {
+                            step.cancel(reason);
+                            stepExecutionRepository.save(step);
+                        }));
     }
 
     private void cancelExecution(UUID id) {
