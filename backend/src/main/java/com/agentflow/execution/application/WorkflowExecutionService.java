@@ -72,12 +72,20 @@ public class WorkflowExecutionService {
                 ExecutionStatus.CANCELLED, "Execution cancelled by request.", Instant.now());
 
         if (cancelled == 1) {
-            executionWorker.cancelActiveTask(id);
+            // Persist the cancellation state before interrupting worker threads. Otherwise a
+            // worker can observe the interruption while this transaction is still uncommitted,
+            // read RUNNING, and incorrectly persist its attempt as FAILED.
             stepExecutionRepository.findByExecutionIdAndStatus(id, StepExecutionStatus.RUNNING)
                     .forEach(step -> {
                         step.cancel("Execution cancelled by request.");
                         stepExecutionRepository.save(step);
                     });
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    executionWorker.cancelActiveTask(id);
+                }
+            });
         }
 
         WorkflowExecution current = executionRepository.findById(id)
