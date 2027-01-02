@@ -14,17 +14,25 @@ import com.agentflow.workflow.domain.WorkflowStep;
 import com.agentflow.workflow.infrastructure.WorkflowRepository;
 import java.time.Duration;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
+@Import(WorkflowExecutionAsyncIntegrationTest.TestConfig.class)
 class WorkflowExecutionAsyncIntegrationTest {
     @Autowired private WorkflowRepository workflowRepository;
     @Autowired private WorkflowExecutionService executionService;
     @Autowired private WorkflowExecutionRecovery executionRecovery;
     @Autowired private WorkflowExecutionRepository executionRepository;
     @Autowired private StepExecutionRepository stepExecutionRepository;
+    @Autowired private ControlledStepExecutor controlledStepExecutor;
 
     @Test
     void executesMultipleStepsInBackgroundAndPersistsEachStepResult() {
@@ -186,6 +194,106 @@ class WorkflowExecutionAsyncIntegrationTest {
             assertThat(steps.get(0).getStatus()).isEqualTo(StepExecutionStatus.FAILED);
             assertThat(steps.get(1).getStatus()).isEqualTo(StepExecutionStatus.SKIPPED);
         });
+    }
+
+    @Test
+    void independentDagStepsExecuteConcurrently() throws InterruptedException {
+        controlledStepExecutor.arm(2);
+        Workflow workflow = new Workflow("DAG parallel " + UUID.randomUUID(), "Parallel branch test");
+        workflow.addStep(new WorkflowStep("Parallel A", "BLOCKING_TEST", "A", 0, "{}", java.util.List.of()));
+        workflow.addStep(new WorkflowStep("Parallel B", "BLOCKING_TEST", "B", 1, "{}", java.util.List.of()));
+        workflow = workflowRepository.saveAndFlush(workflow);
+
+        UUID executionId = executionService.execute(workflow.getId()).id();
+        try {
+            assertThat(controlledStepExecutor.awaitBothStarted(5, TimeUnit.SECONDS))
+                    .as("both independent steps should start before either is released")
+                    .isTrue();
+        } finally {
+            controlledStepExecutor.release();
+        }
+
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            assertThat(executionRepository.findById(executionId).orElseThrow().getStatus())
+                    .isEqualTo(ExecutionStatus.COMPLETED);
+            var steps = stepExecutionRepository.findByExecutionIdOrderByPositionAsc(executionId);
+            assertThat(steps).hasSize(2);
+            assertThat(steps).allSatisfy(step ->
+                    assertThat(step.getStatus()).isEqualTo(StepExecutionStatus.SUCCEEDED));
+        });
+    }
+
+    @Test
+    void cancellingParallelDagCancelsEveryActiveStep() throws InterruptedException {
+        controlledStepExecutor.arm(2);
+        Workflow workflow = new Workflow("DAG cancellation " + UUID.randomUUID(), "Parallel cancellation test");
+        workflow.addStep(new WorkflowStep("Active A", "BLOCKING_TEST", "A", 0, "{}", java.util.List.of()));
+        workflow.addStep(new WorkflowStep("Active B", "BLOCKING_TEST", "B", 1, "{}", java.util.List.of()));
+        workflow = workflowRepository.saveAndFlush(workflow);
+
+        UUID executionId = executionService.execute(workflow.getId()).id();
+        try {
+            assertThat(controlledStepExecutor.awaitBothStarted(5, TimeUnit.SECONDS))
+                    .as("both parallel steps should be active before cancellation")
+                    .isTrue();
+
+            var cancelled = executionService.cancel(executionId);
+            assertThat(cancelled.status()).isEqualTo(ExecutionStatus.CANCELLED);
+
+            await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+                var steps = stepExecutionRepository.findByExecutionIdOrderByPositionAsc(executionId);
+                assertThat(steps).hasSize(2);
+                assertThat(steps).allSatisfy(step ->
+                        assertThat(step.getStatus()).isEqualTo(StepExecutionStatus.CANCELLED));
+            });
+        } finally {
+            controlledStepExecutor.release();
+        }
+    }
+
+    @TestConfiguration
+    static class TestConfig {
+        @Bean
+        ControlledStepExecutor controlledStepExecutor() {
+            return new ControlledStepExecutor();
+        }
+    }
+
+    static class ControlledStepExecutor implements StepExecutor {
+        private final AtomicReference<CountDownLatch> started = new AtomicReference<>(new CountDownLatch(0));
+        private final AtomicReference<CountDownLatch> release = new AtomicReference<>(new CountDownLatch(0));
+
+        void arm(int parallelSteps) {
+            started.set(new CountDownLatch(parallelSteps));
+            release.set(new CountDownLatch(1));
+        }
+
+        boolean awaitBothStarted(long timeout, TimeUnit unit) throws InterruptedException {
+            return started.get().await(timeout, unit);
+        }
+
+        void release() {
+            release.get().countDown();
+        }
+
+        @Override
+        public boolean supports(String stepType) {
+            return "BLOCKING_TEST".equalsIgnoreCase(stepType);
+        }
+
+        @Override
+        public String execute(WorkflowStep step) {
+            started.get().countDown();
+            try {
+                if (!release.get().await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Test step was not released.");
+                }
+                return "Controlled step '" + step.getName() + "' completed.";
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Test step interrupted.", interrupted);
+            }
+        }
     }
 
 }
